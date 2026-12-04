@@ -24,7 +24,10 @@ const makeToken = () => { const e = Date.now() + 12 * 3600e3; return e + '.' + s
 const okToken = t => { if (!ADMIN_PASSWORD || !t) return false; const [e, s] = t.split('.'); return +e > Date.now() && s && s.length === sign(e).length && crypto.timingSafeEqual(Buffer.from(s), Buffer.from(sign(e))); };
 const cookie = req => Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map(c => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
 const fails = {};
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const GAL = path.join(DATA_DIR, 'gallery'); fs.mkdirSync(GAL, { recursive: true });
+if (!Array.isArray(db.gallery)) db.gallery = [];
+const raw = (req, max) => new Promise((ok, no) => { const a = []; let n = 0; req.on('data', c => { n += c.length; if (n > max) { no(new Error('big')); req.destroy(); } else a.push(c); }); req.on('end', () => ok(Buffer.concat(a))); req.on('error', no); });
+const MIME = { '.json': 'application/json', '.webmanifest': 'application/manifest+json',  '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const json = (res, code, o, h = {}) => { res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, h)); res.end(JSON.stringify(o)); };
 const body = req => new Promise(r => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e5) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const west = s => s.replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0);
@@ -34,6 +37,12 @@ http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const p = u.pathname;
   try {
     if (p === '/api/content' && req.method === 'GET') return json(res, 200, content());
+    if (p === '/api/gallery' && req.method === 'GET') return json(res, 200, db.gallery.filter(g => fs.existsSync(path.join(GAL, g.id + '.jpg'))).map(g => ({ id: g.id, ts: g.ts })), { 'Cache-Control': 'no-cache' });
+    if (p.startsWith('/g/') && req.method === 'GET') {
+      const id = p.slice(3).replace(/\.jpg$/, ''); const fp = path.join(GAL, id + '.jpg');
+      if (!/^[a-z0-9]{6,20}$/.test(id) || !fs.existsSync(fp)) { res.writeHead(404); return res.end('404'); }
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' }); return fs.createReadStream(fp).pipe(res);
+    }
     if (p === '/api/book' && req.method === 'POST') {
       const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress; const now = Date.now();
       bookRate[ip] = (bookRate[ip] || []).filter(t => now - t < 3600e3); if (bookRate[ip].length >= 8) return json(res, 429, { error: 'too many' });
@@ -66,6 +75,18 @@ http.createServer(async (req, res) => {
         if (b.action === 'delete') db.bookings.splice(i, 1);
         else if (['pending', 'confirmed', 'cancelled', 'done'].includes(b.status)) { db.bookings[i].status = b.status; if (b.confirmDate !== undefined) db.bookings[i].confirmDate = clip(b.confirmDate, 40); }
         save(); return json(res, 200, { ok: true });
+      }
+      if (p === '/api/admin/gallery/upload' && req.method === 'POST') {
+        if (db.gallery.length >= 60) return json(res, 400, { error: 'الحد الأقصى 60 صورة. احذف بعض الصور أولاً' });
+        let buf; try { buf = await raw(req, 6e6); } catch { return json(res, 413, { error: 'الصورة كبيرة جداً' }); }
+        if (buf.length < 1000 || buf[0] !== 0xFF || buf[1] !== 0xD8 || buf[2] !== 0xFF) return json(res, 400, { error: 'الملف ليس صورة JPEG صالحة' });
+        const id = crypto.randomBytes(8).toString('hex'); fs.writeFileSync(path.join(GAL, id + '.jpg'), buf);
+        db.gallery.push({ id, ts: Date.now() }); save(); return json(res, 200, { ok: true, id });
+      }
+      if (p === '/api/admin/gallery' && req.method === 'POST') {
+        const b = await body(req); const i = db.gallery.findIndex(x => x.id === b.id); if (i < 0) return json(res, 404, { error: 'not found' });
+        if (b.action === 'delete') { try { fs.unlinkSync(path.join(GAL, b.id + '.jpg')); } catch {} db.gallery.splice(i, 1); save(); }
+        return json(res, 200, { ok: true });
       }
       if (p === '/api/admin/content' && req.method === 'GET') return json(res, 200, content());
       if (p === '/api/admin/content' && req.method === 'POST') {

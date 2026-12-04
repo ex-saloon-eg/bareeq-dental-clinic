@@ -6,13 +6,17 @@ function render(C) {
   $('phoneTxt').textContent = C.phoneDisplay; $('addr').textContent = C.address; $('hours').innerHTML = String(C.hours||'').split(/\s*[·\n]\s*/).filter(Boolean).map(p => `<span class="hl">${esc(p)}</span>`).join('');
   document.querySelectorAll('[data-call]').forEach(a => a.href = 'tel:+' + C.phoneIntl);
   document.querySelectorAll('[data-wa]').forEach(a => { a.href = wa('السلام عليكم ورحمة الله وبركاته، عيادة بريق. أريد الاستفسار عن حجز موعد.'); a.target = '_blank'; a.rel = 'noopener'; });
-  if (C.stats && C.stats.length) $('stats').innerHTML = C.stats.map(s => `<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('');
+  if (C.stats && C.stats.length) { $('stats').innerHTML = C.stats.map(s => `<div><b data-v="${esc(s[0])}">${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join(''); countUp(); }
   if (C.vodafoneCash) { const v=$('vf'); v.hidden=false; v.innerHTML = '📱 فودافون كاش: <b dir="ltr">' + esc(C.vodafoneCash) + '</b>'; }
   if (C.doctorBio) $('bio').textContent = C.doctorBio;
   if (C.credentials) $('creds').innerHTML = C.credentials.map(c => `<li>${esc(c)}</li>`).join('');
   if (C.prices) $('prices-t').innerHTML = C.prices.map(p => `<div class="rv in"><span>${esc(p[0])}</span><b>${p[1] ? esc(p[1]) : 'اسأل عن السعر'}</b></div>`).join('');
   if (C.mapUrl) $('mapbtn').innerHTML = `<a class="btn ghost" href="${esc(C.mapUrl)}" target="_blank" rel="noopener">📍 افتح في الخرائط</a>`;
 }
+function countUp(){const els=[...document.querySelectorAll('#stats b[data-v]')];if(!els.length)return;
+  const run=b=>{const v=b.dataset.v,m=/^(\D*)(\d+)(.*)$/.exec(v);if(!m||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const n=+m[2],t0=performance.now(),D=1400;
+    const f=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);b.textContent=m[1]+Math.round(n*e)+m[3];if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
+  const o=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){run(x.target);o.unobserve(x.target)}}),{threshold:.6});els.forEach(b=>o.observe(b))}
 const wa = t => 'https://wa.me/' + CONFIG.phoneIntl + (t ? '?text=' + encodeURIComponent(t) : '');
 $('yr').textContent = new Date().getFullYear();
 fetch('/api/content').then(r => r.json()).then(render).catch(() => render({}));
@@ -55,3 +59,23 @@ if (location.search.includes('shot')) document.querySelectorAll('.rv').forEach(e
 
 /* Western digits only */
 (function(){const W=t=>t.replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).replace(/[\u06F0-\u06F9]/g,d=>d.charCodeAt(0)-0x6F0);const fix=()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const v=W(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}};fix();new MutationObserver(fix).observe(document.body,{childList:true,subtree:true,characterData:false})})();
+
+/* cases gallery (hidden until photos are uploaded) */
+(function(){let L=[],ix=0;const lb=document.getElementById('lb');if(!lb)return;const im=lb.querySelector('img');
+  const show=i=>{ix=(i+L.length)%L.length;im.src='/g/'+L[ix].id+'.jpg'};
+  fetch('/api/gallery').then(r=>r.json()).then(l=>{L=l;if(!l.length)return;document.getElementById('cases').hidden=false;document.getElementById('navcases').hidden=false;
+    document.getElementById('cg').innerHTML=l.map((g,i)=>`<button data-i="${i}" aria-label="صورة ${i+1}"><img loading="lazy" src="/g/${g.id}.jpg" alt="حالة ${i+1}"></button>`).join('')}).catch(()=>{});
+  document.getElementById('cg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(+b.dataset.i);lb.hidden=false});
+  lb.addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){show(ix+ +d.dataset.d);return}if(e.target===im)return;lb.hidden=true});
+  document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(ix+1);if(e.key==='ArrowRight')show(ix-1)});
+  let x0=0;lb.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});lb.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>50)show(ix+(d<0?1:-1))});
+})();
+/* PWA */
+(function(){if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  const p=document.getElementById('install');if(!p||matchMedia('(display-mode:standalone)').matches||navigator.standalone)return;let ev=null;
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;p.hidden=false});
+  if(ios)p.hidden=false;
+  p.addEventListener('click',async()=>{if(ev){ev.prompt();await ev.userChoice;ev=null;p.hidden=true}else alert(ios?'لتثبيت التطبيق: اضغط زر المشاركة في Safari ثم "إضافة إلى الشاشة الرئيسية"':'لتثبيت التطبيق: افتح قائمة المتصفح ثم "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية"')});
+  window.addEventListener('appinstalled',()=>p.hidden=true);
+})();

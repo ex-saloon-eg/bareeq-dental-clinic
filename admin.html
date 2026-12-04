@@ -21,6 +21,7 @@ button.g{background:#25a65a}button.r{background:#c0392b}button.o{background:#e8f
 <div id="app" class="hide"><header><b>لوحة تحكم بريق</b><span><a href="/" style="color:#fff">الموقع</a> · <a href="#" style="color:#fff" onclick="logout()">خروج</a></span></header>
 <main>
 <div class="box"><h3>الحجوزات</h3><div class="acts" style="margin-bottom:10px"><select id="flt" onchange="loadB()" style="width:auto"><option value="">الكل</option><option value="pending">جديد</option><option value="confirmed">مؤكد</option><option value="done">تم</option><option value="cancelled">ملغي</option></select><button class="o" onclick="loadB()">تحديث</button></div><div id="bks"></div></div>
+<div class="box"><h3>معرض الحالات</h3><p class="msg" style="color:#555">ارفع صور حالات حقيقية فقط. القسم لا يظهر في الموقع إلا بعد رفع أول صورة.</p><div class="acts" style="margin-bottom:10px"><input type="file" id="gf" accept="image/*" multiple style="display:none" onchange="upG(this.files)"><button onclick="$('gf').click()">رفع صور</button><span class="msg" id="gm"></span></div><div id="gl" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px"></div></div>
 <div class="box"><h3>بيانات الموقع</h3>
 <div class="row two"><div><label>رقم الهاتف (للعرض)</label><input id="phoneDisplay"></div><div><label>رقم واتساب دولي (بدون +)</label><input id="phoneIntl" dir="ltr"></div></div>
 <div class="row"><label>العنوان</label><input id="address"><label>مواعيد العمل</label><input id="hours"><label>رابط الخريطة (اختياري)</label><input id="mapUrl" dir="ltr"><label>رقم فودافون كاش (اتركه فارغاً لإخفائه)</label><input id="vodafoneCash" dir="ltr"><label>نبذة عن الدكتور</label><textarea id="doctorBio" rows="4"></textarea><label>المؤهلات (سطر لكل مؤهل)</label><textarea id="credentials" rows="4"></textarea></div>
@@ -33,7 +34,7 @@ async function api(p,b){const r=await fetch(p,b?{method:'POST',headers:{'Content
 async function login(){try{await api('/api/admin/login',{password:$('pw').value});start()}catch(e){$('lm').textContent=e.error||'خطأ'}}
 $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
 async function logout(){await api('/api/admin/logout',{});location.reload()}
-async function start(){$('login').classList.add('hide');$('app').classList.remove('hide');loadB();loadC()}
+async function start(){$('login').classList.add('hide');$('app').classList.remove('hide');loadB();loadC();loadG()}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const L={pending:'جديد',confirmed:'مؤكد',cancelled:'ملغي',done:'تم'};
 let B=[];
@@ -54,4 +55,9 @@ const rows=id=>[...$(id).children].map(r=>[...r.querySelectorAll('input')].map(i
 async function saveC(){const b={credentials:$('credentials').value.split('\n').map(s=>s.trim()).filter(Boolean),stats:rows('stats'),prices:rows('prices')};for(const k of['phoneDisplay','phoneIntl','address','hours','mapUrl','vodafoneCash','doctorBio'])b[k]=$(k).value;
 try{await api('/api/admin/content',b);$('cm').textContent='تم الحفظ ✓'}catch{$('cm').textContent='فشل الحفظ'}setTimeout(()=>$('cm').textContent='',3000)}
 api('/api/admin/me').then(start).catch(()=>{});
+
+async function loadG(){const l=await fetch('/api/gallery',{cache:'no-store'}).then(r=>r.json());$('gl').innerHTML=l.length?l.map(g=>`<div style="position:relative"><img src="/g/${g.id}.jpg" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block"><button class="r" style="position:absolute;top:4px;left:4px;padding:2px 9px" onclick="delG('${g.id}')">حذف</button></div>`).join(''):'<p class="msg" style="grid-column:1/-1;color:#777">لا توجد صور بعد. القسم مخفي في الموقع.</p>'}
+async function delG(id){if(confirm('حذف هذه الصورة؟')){await api('/api/admin/gallery',{id,action:'delete'});loadG()}}
+function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.86);URL.revokeObjectURL(u)};i.onerror=()=>no();i.src=u})}
+async function upG(fs){let n=0;for(const f of fs){$('gm').textContent='جارٍ الرفع '+(++n)+'/'+fs.length;try{const b=await shrink(f);const r=await fetch('/api/admin/gallery/upload',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:b});if(!r.ok){const j=await r.json().catch(()=>({}));alert(j.error||'فشل رفع صورة');break}}catch{alert('تعذر قراءة الصورة')}}$('gm').textContent='تم';$('gf').value='';loadG()}
 </script></body></html>
