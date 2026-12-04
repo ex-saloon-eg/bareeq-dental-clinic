@@ -62,7 +62,7 @@ html{background:#060b17;min-height:100%}body{min-height:100vh}#gm,#cm{color:var(
 <button class="pill" id="install" type="button" hidden>✦ ثبّت التطبيق</button>
 <div id="login" class="box"><img src="logo-hero.webp?v=24" alt="بريق Bareeq" width="560" height="253"><h2>لوحة تحكم العيادة</h2><div class="row"><input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password"></div><button onclick="login()" style="width:100%">دخول</button><p class="msg" id="lm"></p></div>
 <div id="app" class="hide"><header><span class="hl"><img src="logo-hero.webp?v=24" alt="بريق" width="560" height="253"><b>لوحة التحكم</b></span><span><a href="/" style="color:#fff">الموقع</a> · <a href="#" style="color:#fff" onclick="logout()">خروج</a></span></header>
-<nav class="tabs" id="tabs"><button data-t="t1" class="on">الحجوزات <i id="bc" hidden></i></button><button data-t="t2">المعرض</button><button data-t="t3">بيانات العيادة</button><button data-t="t4">الأرقام والأسعار</button></nav>
+<nav class="tabs" id="tabs"><button data-t="t1" class="on">الحجوزات <i id="bc" hidden></i></button><button data-t="t2">المعرض</button><button data-t="t3">بيانات العيادة</button><button data-t="t4">الأرقام والأسعار</button><button data-t="t5">دعوة</button></nav>
 <main>
 <div class="box tab" id="t1"><h3>الحجوزات</h3><div class="acts" style="margin-bottom:10px"><select id="flt" onchange="loadB()" style="width:auto"><option value="">الكل</option><option value="pending">جديد</option><option value="confirmed">مؤكد</option><option value="done">تم</option><option value="cancelled">ملغي</option></select><button class="o" onclick="loadB()">تحديث</button></div><div id="bks"></div></div>
 <div class="box tab hide" id="t2"><h3>معرض الحالات</h3><p class="msg" style="color:#a9b0c2">ارفع صور حالات حقيقية فقط. القسم لا يظهر في الموقع إلا بعد رفع أول صورة.</p><div class="acts" style="margin-bottom:10px"><input type="file" id="gf" accept="image/*" multiple style="display:none" onchange="upG(this.files)"><input id="gcap" maxlength="80" placeholder="وصف للصور المرفوعة (اختياري، مثال: قبل)" style="flex:1;min-width:180px"><button onclick="$('gf').click()">رفع صور</button><span class="msg" id="gm"></span></div><div id="gl" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px"></div></div>
@@ -72,7 +72,8 @@ html{background:#060b17;min-height:100%}body{min-height:100vh}#gm,#cm{color:var(
 <p><button onclick="saveC()">حفظ التعديلات</button> <span class="cm"></span></p></div>
 <div class="box tab hide" id="t4"><h3>الأرقام والأسعار</h3><label>الأرقام (القيمة / الوصف)</label><div id="stats"></div>
 <label>الأسعار (الخدمة / السعر)</label><div id="prices"></div><button class="o" onclick="addPrice()">+ خدمة</button>
-<p><button onclick="saveC()">حفظ التعديلات</button> <span class="cm"></span></p></div></main></div>
+<p><button onclick="saveC()">حفظ التعديلات</button> <span class="cm"></span></p></div><div class="box tab hide" id="t5"><h3>دعوة</h3><label>رقم الواتساب</label><input id="invNum" type="tel" inputmode="tel" dir="ltr" placeholder="01012345678" autocomplete="off"><p><button style="width:100%" onclick="sendInv()">إرسال</button> <span class="msg" id="invm"></span></p></div>
+</main></div>
 <script>
 const $=id=>document.getElementById(id);
 async function api(p,b){const r=await fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{});return r.ok?r.json():Promise.reject(await r.json().catch(()=>({})))}
@@ -101,9 +102,11 @@ const rows=id=>[...$(id).children].map(r=>[...r.querySelectorAll('input')].map(i
 async function saveC(){const b={credentials:$('credentials').value.split('\n').map(s=>s.trim()).filter(Boolean),stats:rows('stats'),prices:rows('prices')};for(const k of['phoneDisplay','phoneIntl','address','hours','mapUrl','vodafoneCash','doctorBio'])b[k]=$(k).value;
 try{await api('/api/admin/content',b);document.querySelectorAll('.cm').forEach(e=>e.textContent='تم الحفظ ✓')}catch{document.querySelectorAll('.cm').forEach(e=>e.textContent='فشل الحفظ')}setTimeout(()=>document.querySelectorAll('.cm').forEach(e=>e.textContent=''),3000)}
 
+function normPhone(v){let d=String(v).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(/^01\d{9}$/.test(d))return '20'+d.slice(1);if(/^1\d{9}$/.test(d))return '20'+d;if(/^201\d{9}$/.test(d))return d;return /^\d{8,15}$/.test(d)&&!d.startsWith('0')?d:''}
+function sendInv(){const n=normPhone($('invNum').value);const m=$('invm');if(!n){m.textContent='اكتب رقم صحيح';return}m.textContent='';const t='السلام عليكم ورحمة الله وبركاته\nيسعدنا دعوتك لزيارة عيادة بريق لطب الأسنان، د. محمد وجيه درويش.\nاحجز موعدك من هنا: https://bareeq-clinic.onrender.com';window.open('https://wa.me/'+n+'?text='+encodeURIComponent(t),'_blank')}
 function tab(id){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('hide',e.id!==id));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));history.replaceState(null,'','#'+id);scrollTo(0,0)}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
-if(/^#t[1-4]$/.test(location.hash))tab(location.hash.slice(1));
+if(/^#t[1-5]$/.test(location.hash))tab(location.hash.slice(1));
 (function(){if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 const p=$('install');if(matchMedia('(display-mode:standalone)').matches||navigator.standalone)return;let ev=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;p.hidden=false});
