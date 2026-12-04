@@ -65,9 +65,10 @@ if (location.search.includes('shot')) document.querySelectorAll('.rv').forEach(e
 
 /* cases gallery (hidden until photos are uploaded) */
 (function(){let L=[],ix=0;const lb=document.getElementById('lb');if(!lb)return;const im=lb.querySelector('img');
-  const show=i=>{ix=(i+L.length)%L.length;im.src='/g/'+L[ix].id+'.jpg'};
+  const lc=document.createElement('div');lc.className='lbc';lb.appendChild(lc);
+  const show=i=>{ix=(i+L.length)%L.length;im.src='/g/'+L[ix].id+'.jpg';lc.textContent=L[ix].cap||'';lc.hidden=!L[ix].cap};
   fetch('/api/gallery').then(r=>r.json()).then(l=>{L=l;if(!l.length)return;document.getElementById('cases').hidden=false;document.getElementById('navcases').hidden=false;
-    document.getElementById('cg').innerHTML=l.map((g,i)=>`<button data-i="${i}" aria-label="صورة ${i+1}"><img loading="lazy" src="/g/${g.id}.jpg" alt="حالة ${i+1}"></button>`).join('')}).catch(()=>{});
+    document.getElementById('cg').innerHTML=l.map((g,i)=>`<figure><button data-i="${i}" aria-label="${esc(g.cap||'صورة '+(i+1))}"><img loading="lazy" src="/g/${g.id}.jpg" alt="${esc(g.cap||'حالة '+(i+1))}"></button>${g.cap?`<figcaption>${esc(g.cap)}</figcaption>`:''}</figure>`).join('')}).catch(()=>{});
   document.getElementById('cg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(+b.dataset.i);lb.hidden=false});
   lb.addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){show(ix+ +d.dataset.d);return}if(e.target===im)return;lb.hidden=true});
   document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(ix+1);if(e.key==='ArrowRight')show(ix-1)});

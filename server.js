@@ -57,7 +57,7 @@ const srv = http.createServer(async (req, res) => {
   try {
     if (p === '/api/content' && req.method === 'GET') return json(res, 200, content());
     if (p === '/api/health') return json(res, 200, { ok: true, store: CLOUD ? (cloudReady ? 'upstash' : 'upstash-pending') : 'file', lastCloudSave, err: lastCloudErr ? 'yes' : '' });
-    if (p === '/api/gallery' && req.method === 'GET') return json(res, 200, db.gallery.map(g => ({ id: g.id, ts: g.ts })), { 'Cache-Control': 'no-cache' });
+    if (p === '/api/gallery' && req.method === 'GET') return json(res, 200, db.gallery.map(g => ({ id: g.id, ts: g.ts, cap: g.cap || '' })), { 'Cache-Control': 'no-cache' });
     if (p.startsWith('/g/') && req.method === 'GET') {
       const id = p.slice(3).replace(/\.jpg$/, ''); const fp = path.join(GAL, id + '.jpg');
       if (!/^[a-z0-9]{6,20}$/.test(id)) { res.writeHead(404); return res.end('404'); }
@@ -104,11 +104,13 @@ const srv = http.createServer(async (req, res) => {
         let buf; try { buf = await raw(req, CLOUD ? 7e5 : 6e6); } catch { return json(res, 413, { error: 'الصورة كبيرة جداً' }); }
         if (buf.length < 1000 || buf[0] !== 0xFF || buf[1] !== 0xD8 || buf[2] !== 0xFF) return json(res, 400, { error: 'الملف ليس صورة JPEG صالحة' });
         const id = crypto.randomBytes(8).toString('hex'); if (CLOUD) { try { await rc(['SET', 'bareeq_g_' + id, buf.toString('base64')]); } catch (e) { return json(res, 502, { error: 'تعذر حفظ الصورة في المخزن، حاول مرة أخرى' }); } } fs.writeFileSync(path.join(GAL, id + '.jpg'), buf);
-        db.gallery.push({ id, ts: Date.now() }); save(); return json(res, 200, { ok: true, id });
+        let cap = ''; try { cap = clip(decodeURIComponent(new URL(req.url, 'http://x').searchParams.get('cap') || ''), 80); } catch {}
+        db.gallery.push({ id, ts: Date.now(), cap }); save(); return json(res, 200, { ok: true, id });
       }
       if (p === '/api/admin/gallery' && req.method === 'POST') {
         const b = await body(req); const i = db.gallery.findIndex(x => x.id === b.id); if (i < 0) return json(res, 404, { error: 'not found' });
         if (b.action === 'delete') { try { fs.unlinkSync(path.join(GAL, b.id + '.jpg')); } catch {} if (CLOUD) { try { await rc(['DEL', 'bareeq_g_' + b.id]); } catch {} } db.gallery.splice(i, 1); save(); }
+        else if (b.action === 'caption') { db.gallery[i].cap = clip(String(b.cap || ''), 80); save(); }
         return json(res, 200, { ok: true });
       }
       if (p === '/api/admin/content' && req.method === 'GET') return json(res, 200, content());
