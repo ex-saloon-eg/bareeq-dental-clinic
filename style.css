@@ -92,3 +92,4 @@ footer .brand b{color:#fff}
 .stats{min-height:96px}
 .mbar{display:none}
 @media(max-width:700px){.mbar{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;bottom:0;right:0;left:0;z-index:70;background:#fff;border-top:1px solid #e3eeee;box-shadow:0 -6px 20px rgba(0,0,0,.08)}.mbar a{padding:12px 4px;text-align:center;font-weight:700;color:var(--td);font-size:.95rem}.mbar a:nth-child(3){background:var(--t);color:#fff}.fab{display:none}footer{padding-bottom:80px}}
+.stats.two{grid-template-columns:repeat(2,1fr);max-width:620px;margin:0 auto;transform:none;margin-top:-30px;position:relative}
