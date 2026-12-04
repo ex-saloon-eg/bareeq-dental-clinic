@@ -1,0 +1,56 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة تحكم بريق</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{font-family:Cairo,sans-serif;background:#f1f7f7;margin:0;color:#10272b}
+header{background:#0a5d63;color:#fff;padding:14px 5vw;display:flex;justify-content:space-between;align-items:center}
+main{max-width:980px;margin:20px auto;padding:0 4vw}
+.box{background:#fff;border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 4px 18px rgba(10,93,99,.08)}
+input,textarea,select{font:inherit;padding:10px 12px;border:1.5px solid #d4e5e5;border-radius:10px;width:100%}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 16px;background:#0e8a8f;color:#fff;cursor:pointer}
+button.g{background:#25a65a}button.r{background:#c0392b}button.o{background:#e8f1f1;color:#0a5d63}
+.row{display:grid;gap:10px;margin-bottom:10px}.two{grid-template-columns:1fr 1fr}
+.bk{border:1px solid #e3eeee;border-radius:12px;padding:12px;margin-bottom:10px;display:grid;gap:6px}
+.st{display:inline-block;padding:2px 12px;border-radius:20px;font-size:.8rem;font-weight:700}
+.pending{background:#fff3cd}.confirmed{background:#d4f4dd}.cancelled{background:#f8d7da}.done{background:#dde7ff}
+.acts{display:flex;gap:6px;flex-wrap:wrap}label{font-weight:600;font-size:.9rem}
+.pr{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:6px}
+#login{max-width:360px;margin:12vh auto}.hide{display:none}.msg{color:#c0392b;min-height:1.4em}
+@media(max-width:600px){.two{grid-template-columns:1fr}}
+</style></head><body>
+<div id="login" class="box"><h2>لوحة تحكم عيادة بريق</h2><div class="row"><input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password"></div><button onclick="login()" style="width:100%">دخول</button><p class="msg" id="lm"></p></div>
+<div id="app" class="hide"><header><b>لوحة تحكم بريق</b><span><a href="/" style="color:#fff">الموقع</a> · <a href="#" style="color:#fff" onclick="logout()">خروج</a></span></header>
+<main>
+<div class="box"><h3>الحجوزات</h3><div class="acts" style="margin-bottom:10px"><select id="flt" onchange="loadB()" style="width:auto"><option value="">الكل</option><option value="pending">جديد</option><option value="confirmed">مؤكد</option><option value="done">تم</option><option value="cancelled">ملغي</option></select><button class="o" onclick="loadB()">تحديث</button></div><div id="bks"></div></div>
+<div class="box"><h3>بيانات الموقع</h3>
+<div class="row two"><div><label>رقم الهاتف (للعرض)</label><input id="phoneDisplay"></div><div><label>رقم واتساب دولي (بدون +)</label><input id="phoneIntl" dir="ltr"></div></div>
+<div class="row"><label>العنوان</label><input id="address"><label>مواعيد العمل</label><input id="hours"><label>رابط الخريطة (اختياري)</label><input id="mapUrl" dir="ltr"><label>نبذة عن الدكتور</label><textarea id="doctorBio" rows="4"></textarea><label>المؤهلات (سطر لكل مؤهل)</label><textarea id="credentials" rows="4"></textarea></div>
+<label>الأرقام (القيمة / الوصف)</label><div id="stats"></div>
+<label>الأسعار (الخدمة / السعر)</label><div id="prices"></div><button class="o" onclick="addPrice()">+ خدمة</button>
+<p><button onclick="saveC()">حفظ التعديلات</button> <span id="cm"></span></p></div></main></div>
+<script>
+const $=id=>document.getElementById(id);
+async function api(p,b){const r=await fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{});return r.ok?r.json():Promise.reject(await r.json().catch(()=>({})))}
+async function login(){try{await api('/api/admin/login',{password:$('pw').value});start()}catch(e){$('lm').textContent=e.error||'خطأ'}}
+$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+async function logout(){await api('/api/admin/logout',{});location.reload()}
+async function start(){$('login').classList.add('hide');$('app').classList.remove('hide');loadB();loadC()}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const L={pending:'جديد',confirmed:'مؤكد',cancelled:'ملغي',done:'تم'};
+let B=[];
+async function loadB(){B=await api('/api/admin/bookings');const f=$('flt').value;const l=B.filter(b=>!f||b.status===f);
+$('bks').innerHTML=l.length?l.map(b=>`<div class="bk"><div><b>${esc(b.name)}</b> · <span dir="ltr">${esc(b.phone)}</span> <span class="st ${b.status}">${L[b.status]}</span></div><div>${esc(b.service)} · التاريخ المفضل: ${esc(b.date||'غير محدد')} <small>(${esc(b.id)})</small></div>${b.note?`<div>ملاحظة: ${esc(b.note)}</div>`:''}${b.confirmDate?`<div>الموعد المؤكد: ${esc(b.confirmDate)}</div>`:''}<div class="acts"><button class="g" onclick="confirmB('${b.id}')">تأكيد وإرسال واتساب</button><button class="o" onclick="setS('${b.id}','done')">تم</button><button class="o" onclick="setS('${b.id}','cancelled')">إلغاء</button><button class="r" onclick="del('${b.id}')">حذف</button></div></div>`).join(''):'<p>لا توجد حجوزات.</p>'}
+async function setS(id,status,confirmDate){await api('/api/admin/booking',{id,status,confirmDate});loadB()}
+async function del(id){if(confirm('حذف الحجز؟')){await api('/api/admin/booking',{id,action:'delete'});loadB()}}
+async function confirmB(id){const b=B.find(x=>x.id===id);const d=prompt('اكتب موعد التأكيد (اليوم والساعة):',b.date||'');if(!d)return;await setS(id,'confirmed',d);
+let n=b.phone.replace(/\D/g,'');if(n.startsWith('0'))n='20'+n.slice(1);
+window.open('https://wa.me/'+n+'?text='+encodeURIComponent(`أهلاً ${b.name}، تم تأكيد موعدك في عيادة بريق لطب الأسنان (${b.service}) يوم: ${d}. رقم الحجز: ${b.id}. نتشرف بزيارتك.`),'_blank')}
+let C={};
+function addPrice(a='',b=''){const d=document.createElement('div');d.className='pr';d.innerHTML=`<input value="${esc(a)}" placeholder="الخدمة"><input value="${esc(b)}" placeholder="السعر"><button class="r" onclick="this.parentNode.remove()">×</button>`;$('prices').appendChild(d)}
+async function loadC(){C=await api('/api/admin/content');for(const k of['phoneDisplay','phoneIntl','address','hours','mapUrl','doctorBio'])$(k).value=C[k]||'';$('credentials').value=(C.credentials||[]).join('\n');
+$('stats').innerHTML='';C.stats.forEach(s=>{const d=document.createElement('div');d.className='pr';d.innerHTML=`<input value="${esc(s[0])}"><input value="${esc(s[1])}"><span></span>`;$('stats').appendChild(d)});
+$('prices').innerHTML='';C.prices.forEach(p=>addPrice(p[0],p[1]))}
+const rows=id=>[...$(id).children].map(r=>[...r.querySelectorAll('input')].map(i=>i.value));
+async function saveC(){const b={credentials:$('credentials').value.split('\n').map(s=>s.trim()).filter(Boolean),stats:rows('stats'),prices:rows('prices')};for(const k of['phoneDisplay','phoneIntl','address','hours','mapUrl','doctorBio'])b[k]=$(k).value;
+try{await api('/api/admin/content',b);$('cm').textContent='تم الحفظ ✓'}catch{$('cm').textContent='فشل الحفظ'}setTimeout(()=>$('cm').textContent='',3000)}
+api('/api/admin/me').then(start).catch(()=>{});
+</script></body></html>
