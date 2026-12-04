@@ -49,9 +49,11 @@ const json = (res, code, o, h = {}) => { res.writeHead(code, Object.assign({ 'Co
 const body = req => new Promise(r => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e5) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const west = s => s.replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0);
 const clip = (s, n) => west(String(s == null ? '' : s)).slice(0, n);
+const REDIRECT_TO = process.env.REDIRECT_TO || '';
 const bookRate = {}; const ZC = new Map();
 const srv = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const p = u.pathname;
+  if (REDIRECT_TO && p !== '/api/health') { res.writeHead(308, { Location: REDIRECT_TO.replace(/\/$/, '') + req.url, 'Cache-Control': 'no-store' }); return res.end(); }
   try {
     if (p === '/api/content' && req.method === 'GET') return json(res, 200, content());
     if (p === '/api/health') return json(res, 200, { ok: true, store: CLOUD ? (cloudReady ? 'upstash' : 'upstash-pending') : 'file', lastCloudSave, err: lastCloudErr ? 'yes' : '' });
