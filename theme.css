@@ -1,5 +1,5 @@
 /* Bareeq dark + gold premium theme */
-:root{--bg:#06151a;--bg2:#081c22;--card:#0c2229;--line:rgba(217,171,63,.28);--gold:#d9ab3f;--gold2:#f3d57d;--gold3:#a8791f;--ink:#f1efe6;--mut:#9db3b0;--t:#d9ab3f;--td:#f3d57d;--tl:rgba(217,171,63,.12);--g:#d9ab3f;
+:root{--bg:#060b17;--bg2:#0a1224;--card:#0c2229;--line:rgba(217,171,63,.28);--gold:#d9ab3f;--gold2:#f3d57d;--gold3:#a8791f;--ink:#f1efe6;--mut:#9db3b0;--t:#d9ab3f;--td:#f3d57d;--tl:rgba(217,171,63,.12);--g:#d9ab3f;
 --gg:linear-gradient(135deg,#f8e29a 0%,#d9ab3f 50%,#a8791f 100%)}
 html{color-scheme:dark}
 body{background:var(--bg);color:var(--ink);font-family:'Cairo',system-ui,sans-serif}
@@ -11,7 +11,7 @@ h2::after{background:linear-gradient(90deg,transparent,var(--gold),transparent);
 .split h2::after,.book h2::after{background:linear-gradient(90deg,var(--gold),transparent);margin:8px 0 0}
 .sub,.hero p,.card p,.why p,.steps p,details p{color:var(--mut)}
 /* nav */
-.nav{background:rgba(6,21,26,.82);border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}
+.nav{background:rgba(6,11,23,.85);border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}
 .lgo{height:40px;width:auto;display:block}
 .nav .lgo{height:50px}
 footer .lgo{height:64px}
@@ -65,8 +65,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 .fmsg{color:var(--gold2)}.fmsg a{color:var(--gold2)}
 .vf{color:var(--gold2)}
 /* footer, bars */
-footer{background:#040e12;color:#a9bdba;border-top:1px solid var(--line)}
-.mbar{background:rgba(6,21,26,.95);border-top:1px solid var(--line);backdrop-filter:blur(12px)}
+footer{background:#04080f;color:#a9bdba;border-top:1px solid var(--line)}
+.mbar{background:rgba(6,11,23,.96);border-top:1px solid var(--line);backdrop-filter:blur(12px)}
 .mbar a{color:var(--gold2)}
 .mbar a:nth-child(3){background:var(--gg)!important;color:#1b1405!important}
 .fab{background:#1f9d55}
