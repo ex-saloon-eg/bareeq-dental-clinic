@@ -115,3 +115,4 @@ figure.hero-img figcaption b{font-size:1.05rem;color:var(--ink,#0f2b2e)}
 figure.hero-img figcaption small{color:var(--mut);font-weight:600}
 @media(min-width:861px){figure.hero-img>img{border-radius:12px}}
 @media(max-width:860px){figure.hero-img{margin:0 -5vw}figure.hero-img figcaption{padding:12px 5vw 0}}
+.vf{margin-top:8px;font-weight:700;color:var(--td)}.vf[hidden]{display:none}

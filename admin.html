@@ -23,7 +23,7 @@ button.g{background:#25a65a}button.r{background:#c0392b}button.o{background:#e8f
 <div class="box"><h3>الحجوزات</h3><div class="acts" style="margin-bottom:10px"><select id="flt" onchange="loadB()" style="width:auto"><option value="">الكل</option><option value="pending">جديد</option><option value="confirmed">مؤكد</option><option value="done">تم</option><option value="cancelled">ملغي</option></select><button class="o" onclick="loadB()">تحديث</button></div><div id="bks"></div></div>
 <div class="box"><h3>بيانات الموقع</h3>
 <div class="row two"><div><label>رقم الهاتف (للعرض)</label><input id="phoneDisplay"></div><div><label>رقم واتساب دولي (بدون +)</label><input id="phoneIntl" dir="ltr"></div></div>
-<div class="row"><label>العنوان</label><input id="address"><label>مواعيد العمل</label><input id="hours"><label>رابط الخريطة (اختياري)</label><input id="mapUrl" dir="ltr"><label>نبذة عن الدكتور</label><textarea id="doctorBio" rows="4"></textarea><label>المؤهلات (سطر لكل مؤهل)</label><textarea id="credentials" rows="4"></textarea></div>
+<div class="row"><label>العنوان</label><input id="address"><label>مواعيد العمل</label><input id="hours"><label>رابط الخريطة (اختياري)</label><input id="mapUrl" dir="ltr"><label>رقم فودافون كاش (اتركه فارغاً لإخفائه)</label><input id="vodafoneCash" dir="ltr"><label>نبذة عن الدكتور</label><textarea id="doctorBio" rows="4"></textarea><label>المؤهلات (سطر لكل مؤهل)</label><textarea id="credentials" rows="4"></textarea></div>
 <label>الأرقام (القيمة / الوصف)</label><div id="stats"></div>
 <label>الأسعار (الخدمة / السعر)</label><div id="prices"></div><button class="o" onclick="addPrice()">+ خدمة</button>
 <p><button onclick="saveC()">حفظ التعديلات</button> <span id="cm"></span></p></div></main></div>
@@ -46,11 +46,11 @@ let n=b.phone.replace(/\D/g,'');if(n.startsWith('0'))n='20'+n.slice(1);
 window.open('https://wa.me/'+n+'?text='+encodeURIComponent(`أهلاً ${b.name}، تم تأكيد موعدك في عيادة بريق لطب الأسنان (${b.service}) يوم: ${d}. رقم الحجز: ${b.id}. نتشرف بزيارتك.`),'_blank')}
 let C={};
 function addPrice(a='',b=''){const d=document.createElement('div');d.className='pr';d.innerHTML=`<input value="${esc(a)}" placeholder="الخدمة"><input value="${esc(b)}" placeholder="السعر"><button class="r" onclick="this.parentNode.remove()">×</button>`;$('prices').appendChild(d)}
-async function loadC(){C=await api('/api/admin/content');for(const k of['phoneDisplay','phoneIntl','address','hours','mapUrl','doctorBio'])$(k).value=C[k]||'';$('credentials').value=(C.credentials||[]).join('\n');
+async function loadC(){C=await api('/api/admin/content');for(const k of['phoneDisplay','phoneIntl','address','hours','mapUrl','vodafoneCash','doctorBio'])$(k).value=C[k]||'';$('credentials').value=(C.credentials||[]).join('\n');
 $('stats').innerHTML='';C.stats.forEach(s=>{const d=document.createElement('div');d.className='pr';d.innerHTML=`<input value="${esc(s[0])}"><input value="${esc(s[1])}"><span></span>`;$('stats').appendChild(d)});
 $('prices').innerHTML='';C.prices.forEach(p=>addPrice(p[0],p[1]))}
 const rows=id=>[...$(id).children].map(r=>[...r.querySelectorAll('input')].map(i=>i.value));
-async function saveC(){const b={credentials:$('credentials').value.split('\n').map(s=>s.trim()).filter(Boolean),stats:rows('stats'),prices:rows('prices')};for(const k of['phoneDisplay','phoneIntl','address','hours','mapUrl','doctorBio'])b[k]=$(k).value;
+async function saveC(){const b={credentials:$('credentials').value.split('\n').map(s=>s.trim()).filter(Boolean),stats:rows('stats'),prices:rows('prices')};for(const k of['phoneDisplay','phoneIntl','address','hours','mapUrl','vodafoneCash','doctorBio'])b[k]=$(k).value;
 try{await api('/api/admin/content',b);$('cm').textContent='تم الحفظ ✓'}catch{$('cm').textContent='فشل الحفظ'}setTimeout(()=>$('cm').textContent='',3000)}
 api('/api/admin/me').then(start).catch(()=>{});
 </script></body></html>
