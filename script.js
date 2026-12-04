@@ -6,7 +6,6 @@ function render(C) {
   $('phoneTxt').textContent = C.phoneDisplay; $('addr').textContent = C.address; $('hours').textContent = C.hours;
   document.querySelectorAll('[data-call]').forEach(a => a.href = 'tel:+' + C.phoneIntl);
   document.querySelectorAll('[data-wa]').forEach(a => { a.href = wa('أهلاً عيادة بريق، أريد الاستفسار عن حجز موعد.'); a.target = '_blank'; a.rel = 'noopener'; });
-  if (C.stats && C.stats.length) $('stats').innerHTML = C.stats.map(s => `<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('');
   if (C.doctorBio) $('bio').textContent = C.doctorBio;
   if (C.credentials) $('creds').innerHTML = C.credentials.map(c => `<li>${esc(c)}</li>`).join('');
   if (C.prices) $('prices-t').innerHTML = C.prices.map(p => `<div class="rv in"><span>${esc(p[0])}</span><b>${p[1] ? esc(p[1]) : 'اسأل عن السعر'}</b></div>`).join('');

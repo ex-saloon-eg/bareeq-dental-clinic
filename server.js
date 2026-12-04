@@ -10,7 +10,6 @@ const DB = path.join(DATA_DIR, 'db.json');
 const DEFAULT_CONTENT = {
   phoneDisplay: '+20 10 99997058', phoneIntl: '201099997058',
   address: 'لاصيفر البلد', hours: 'السبت إلى الخميس: 4 م إلى 10 م · الجمعة: إجازة', mapUrl: '',
-  stats: [['15','سنة خبرة'],['5000','مريض سعيد'],['6','تخصصات'],['100%','تعقيم']],
   doctorBio: 'أؤمن أن الأسنان الصحية تبدأ بثقة المريض. في عيادة بريق نشرح لك حالتك وخياراتك بوضوح، ونعالجك بهدوء وبدون ألم، بخطة علاج تناسب احتياجك وميزانيتك.',
   credentials: ['بكالوريوس طب وجراحة الفم والأسنان','دورات متخصصة في الزراعة والتجميل والتقويم','عضو نقابة أطباء الأسنان'],
   prices: [['الكشف',''],['تنظيف وتلميع',''],['حشو تجميلي',''],['علاج عصب',''],['تبييض الأسنان',''],['زرعة سن',''],['تقويم (كامل)',''],['كشف أطفال','']]
@@ -69,7 +68,6 @@ http.createServer(async (req, res) => {
         const b = await body(req), c = {};
         for (const k of ['phoneDisplay', 'phoneIntl', 'address', 'hours', 'mapUrl', 'doctorBio']) if (typeof b[k] === 'string') c[k] = clip(b[k], 600);
         if (Array.isArray(b.credentials)) c.credentials = b.credentials.slice(0, 8).map(x => clip(x, 160));
-        if (Array.isArray(b.stats)) c.stats = b.stats.slice(0, 4).map(x => [clip(x[0], 12), clip(x[1], 30)]);
         if (Array.isArray(b.prices)) c.prices = b.prices.slice(0, 30).map(x => [clip(x[0], 60), clip(x[1], 40)]).filter(x => x[0]);
         if (c.phoneIntl) c.phoneIntl = c.phoneIntl.replace(/\D/g, '');
         db.content = Object.assign({}, db.content, c); save(); return json(res, 200, content());
