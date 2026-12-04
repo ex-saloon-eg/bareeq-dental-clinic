@@ -5,7 +5,7 @@ function render(C) {
   Object.assign(CONFIG, C);
   $('phoneTxt').textContent = C.phoneDisplay; $('addr').textContent = C.address; $('hours').innerHTML = String(C.hours||'').split(/\s*[·\n]\s*/).filter(Boolean).map(p => `<span class="hl">${esc(p)}</span>`).join('');
   document.querySelectorAll('[data-call]').forEach(a => a.href = 'tel:+' + C.phoneIntl);
-  document.querySelectorAll('[data-wa]').forEach(a => { a.href = wa('أهلاً عيادة بريق، أريد الاستفسار عن حجز موعد.'); a.target = '_blank'; a.rel = 'noopener'; });
+  document.querySelectorAll('[data-wa]').forEach(a => { a.href = wa('السلام عليكم ورحمة الله وبركاته، عيادة بريق. أريد الاستفسار عن حجز موعد.'); a.target = '_blank'; a.rel = 'noopener'; });
   if (C.stats && C.stats.length) $('stats').innerHTML = C.stats.map(s => `<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('');
   if (C.vodafoneCash) { const v=$('vf'); v.hidden=false; v.innerHTML = '📱 فودافون كاش: <b dir="ltr">' + esc(C.vodafoneCash) + '</b>'; }
   if (C.doctorBio) $('bio').textContent = C.doctorBio;
@@ -42,7 +42,7 @@ $('form').addEventListener('submit', async e => {
   try {
     const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(f)) });
     const j = await r.json(); if (!r.ok) throw j;
-    const msg = `حجز جديد - عيادة بريق\nرقم الحجز: ${j.id}\nالاسم: ${f.get('name')}\nالخدمة: ${f.get('service')}\nالموعد: ${window.__fmtDay()} - ${window.__fmtTime()}`;
+    const msg = `السلام عليكم ورحمة الله وبركاته\nحجز جديد - عيادة بريق\nرقم الحجز: ${j.id}\nالاسم: ${f.get('name')}\nالخدمة: ${f.get('service')}\nالموعد: ${window.__fmtDay()} - ${window.__fmtTime()}`;
     out.innerHTML = `✅ تم استلام طلبك (رقم ${esc(j.id)}). سنتواصل معك لتأكيد الموعد. <a href="${wa(msg)}" target="_blank" rel="noopener">أرسل نسخة على واتساب</a>`;
     e.target.reset(); $('btime').disabled = true; $('btime').innerHTML = '<option value="">اختر اليوم أولاً</option>';
   } catch (x) { out.textContent = (x && x.error) || 'تعذر الإرسال، تواصل معنا على واتساب.'; }

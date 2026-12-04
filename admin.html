@@ -44,7 +44,7 @@ async function setS(id,status,confirmDate){await api('/api/admin/booking',{id,st
 async function del(id){if(confirm('حذف الحجز؟')){await api('/api/admin/booking',{id,action:'delete'});loadB()}}
 async function confirmB(id){const b=B.find(x=>x.id===id);const d=prompt('اكتب موعد التأكيد (اليوم والساعة):',(b.date||'')+(b.time?' '+ap(b.time):''));if(!d)return;await setS(id,'confirmed',d);
 let n=b.phone.replace(/\D/g,'');if(n.startsWith('0'))n='20'+n.slice(1);
-window.open('https://wa.me/'+n+'?text='+encodeURIComponent(`أهلاً ${b.name}، تم تأكيد موعدك في عيادة بريق لطب الأسنان (${b.service}) يوم: ${d}. رقم الحجز: ${b.id}. نتشرف بزيارتك.`),'_blank')}
+window.open('https://wa.me/'+n+'?text='+encodeURIComponent(`السلام عليكم ورحمة الله وبركاته ${b.name}، تم تأكيد موعدك في عيادة بريق لطب الأسنان (${b.service}) يوم: ${d}. رقم الحجز: ${b.id}. نتشرف بزيارتك.`),'_blank')}
 let C={};
 function addPrice(a='',b=''){const d=document.createElement('div');d.className='pr';d.innerHTML=`<input value="${esc(a)}" placeholder="الخدمة"><input value="${esc(b)}" placeholder="السعر"><button class="r" onclick="this.parentNode.remove()">×</button>`;$('prices').appendChild(d)}
 async function loadC(){C=await api('/api/admin/content');for(const k of['phoneDisplay','phoneIntl','address','hours','mapUrl','vodafoneCash','doctorBio'])$(k).value=C[k]||'';$('credentials').value=(C.credentials||[]).join('\n');
