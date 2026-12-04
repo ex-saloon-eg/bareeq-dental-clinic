@@ -16,15 +16,35 @@ function render(C) {
 const wa = t => 'https://wa.me/' + CONFIG.phoneIntl + (t ? '?text=' + encodeURIComponent(t) : '');
 $('yr').textContent = new Date().getFullYear();
 fetch('/api/content').then(r => r.json()).then(render).catch(() => render({}));
+
+/* day/time pickers (Africa/Cairo), hours: daily 11:00-23:00, Friday 13:00-23:00 */
+(function(){
+  const dsel=$('bday'), tsel=$('btime'); if(!dsel) return;
+  const tz='Africa/Cairo', pad=n=>String(n).padStart(2,'0');
+  const parts=d=>{const o={};new Intl.DateTimeFormat('en-GB',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).forEach(p=>o[p.type]=p.value);return o};
+  const nowP=parts(new Date()), todayKey=nowP.year+'-'+nowP.month+'-'+nowP.day, nowMin=(+nowP.hour)*60+(+nowP.minute);
+  const names=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  const hrs=dow=>dow===5?[13,23]:[11,23];
+  const fmt=m=>{const h=Math.floor(m/60),mm=m%60,ap=h>=12?'م':'ص',h12=h%12||12;return h12+':'+pad(mm)+' '+ap};
+  const slots=(key,dow)=>{const [a,b]=hrs(dow);const out=[];for(let m=a*60;m<b*60;m+=30){ if(key===todayKey&&m<=nowMin+30) continue; out.push(m);}return out};
+  const base=new Date(Date.UTC(+nowP.year,+nowP.month-1,+nowP.day,12));
+  for(let i=0;i<14;i++){const d=new Date(base.getTime()+i*864e5),dow=d.getUTCDay(),key=d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());
+    if(!slots(key,dow).length) continue;
+    const o=document.createElement('option');o.value=key;o.dataset.dow=dow;o.textContent=(i===0?'اليوم':i===1?'غداً':names[dow])+' · '+pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1);dsel.appendChild(o)}
+  dsel.addEventListener('change',()=>{const o=dsel.selectedOptions[0];tsel.innerHTML='';
+    if(!o||!o.value){tsel.disabled=true;tsel.innerHTML='<option value="">اختر اليوم أولاً</option>';return}
+    tsel.disabled=false;tsel.innerHTML='<option value="">اختر الساعة</option>'+slots(o.value,+o.dataset.dow).map(m=>`<option value="${pad(Math.floor(m/60))}:${pad(m%60)}">${fmt(m)}</option>`).join('')});
+  window.__fmtDay=()=>dsel.selectedOptions[0]?.textContent||''; window.__fmtTime=()=>tsel.selectedOptions[0]?.textContent||'';
+})();
 $('form').addEventListener('submit', async e => {
   e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector('button'), out = $('fmsg');
   btn.disabled = true; out.textContent = '';
   try {
     const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(f)) });
     const j = await r.json(); if (!r.ok) throw j;
-    const msg = `حجز جديد - عيادة بريق\nرقم الحجز: ${j.id}\nالاسم: ${f.get('name')}\nالخدمة: ${f.get('service')}\nالتاريخ المفضل: ${f.get('date') || 'غير محدد'}`;
+    const msg = `حجز جديد - عيادة بريق\nرقم الحجز: ${j.id}\nالاسم: ${f.get('name')}\nالخدمة: ${f.get('service')}\nالموعد: ${window.__fmtDay()} - ${window.__fmtTime()}`;
     out.innerHTML = `✅ تم استلام طلبك (رقم ${esc(j.id)}). سنتواصل معك لتأكيد الموعد. <a href="${wa(msg)}" target="_blank" rel="noopener">أرسل نسخة على واتساب</a>`;
-    e.target.reset();
+    e.target.reset(); $('btime').disabled = true; $('btime').innerHTML = '<option value="">اختر اليوم أولاً</option>';
   } catch (x) { out.textContent = (x && x.error) || 'تعذر الإرسال، تواصل معنا على واتساب.'; }
   btn.disabled = false;
 });

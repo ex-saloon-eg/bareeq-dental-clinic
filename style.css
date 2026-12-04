@@ -116,3 +116,7 @@ figure.hero-img figcaption small{color:var(--mut);font-weight:600}
 @media(min-width:861px){figure.hero-img>img{border-radius:12px}}
 @media(max-width:860px){figure.hero-img{margin:0 -5vw}figure.hero-img figcaption{padding:12px 5vw 0}}
 .vf{margin-top:8px;font-weight:700;color:var(--td)}.vf[hidden]{display:none}
+
+.phone-in{text-align:right;direction:rtl}.phone-in::placeholder{text-align:right}
+.fl{font-weight:700;font-size:.9rem;color:var(--td);margin:4px 4px -4px;display:block}
+select:disabled{opacity:.6}

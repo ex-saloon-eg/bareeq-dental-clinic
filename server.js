@@ -40,7 +40,9 @@ http.createServer(async (req, res) => {
       const b = await body(req);
       const name = clip(b.name, 80).trim(), phone = clip(b.phone, 30).trim();
       if (!name || !/^[0-9+\s()-]{7,20}$/.test(phone)) return json(res, 400, { error: 'بيانات غير صحيحة' });
-      const bk = { id: 'BR' + crypto.randomInt(10000, 99999), name, phone, service: clip(b.service, 60), date: clip(b.date, 10), note: clip(b.note, 300), status: 'pending', createdAt: new Date().toISOString() };
+      if (b.date && !/^\d{4}-\d{2}-\d{2}$/.test(b.date)) return json(res, 400, { error: 'اليوم غير صحيح' });
+      if (b.time) { const m = /^(\d{2}):(\d{2})$/.exec(b.time || ''); const dow = b.date ? new Date(b.date + 'T12:00:00Z').getUTCDay() : -1; const lo = dow === 5 ? 13 : 11; if (!m || +m[1] < lo || +m[1] > 22 || (+m[2] !== 0 && +m[2] !== 30)) return json(res, 400, { error: 'الساعة خارج مواعيد العمل' }); }
+      const bk = { id: 'BR' + crypto.randomInt(10000, 99999), name, phone, service: clip(b.service, 60), date: clip(b.date, 10), time: clip(b.time, 5), note: clip(b.note, 300), status: 'pending', createdAt: new Date().toISOString() };
       db.bookings.unshift(bk); db.bookings = db.bookings.slice(0, 2000); save();
       return json(res, 200, { ok: true, id: bk.id });
     }
