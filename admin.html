@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة تحكم بريق</title>
-<link rel="icon" href="favicon.png"><meta name="theme-color" content="#060b17"><link rel="preload" href="/fonts/Cairo-ar.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/favicon.png"><link rel="manifest" href="/admin-manifest.json"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#060b17"><link rel="preload" href="/fonts/Cairo-ar.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <style>
 *{box-sizing:border-box}body{font-family:Cairo,sans-serif;background:#f1f7f7;margin:0;color:#10272b}
 header{background:#0a5d63;color:#fff;padding:14px 5vw;display:flex;justify-content:space-between;align-items:center}
@@ -54,7 +54,9 @@ html{background:#060b17;min-height:100%}body{min-height:100vh}#gm,#cm{color:var(
 #app .box.tab{min-height:calc(100vh - 190px);margin-bottom:0}
 #app .box.tab.hide{display:none}
 @media(min-width:700px){.tabs{justify-content:center}}
+#install{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:90;margin:0;padding:11px 22px;border-radius:999px;box-shadow:0 10px 26px rgba(0,0,0,.55);white-space:nowrap}#install[hidden]{display:none}
 </style></head><body>
+<button class="pill" id="install" type="button" hidden>✦ ثبّت التطبيق</button>
 <div id="login" class="box"><img src="logo-hero.webp?v=24" alt="بريق Bareeq" width="560" height="253"><h2>لوحة تحكم العيادة</h2><div class="row"><input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password"></div><button onclick="login()" style="width:100%">دخول</button><p class="msg" id="lm"></p></div>
 <div id="app" class="hide"><header><span class="hl"><img src="logo-hero.webp?v=24" alt="بريق" width="560" height="253"><b>لوحة التحكم</b></span><span><a href="/" style="color:#fff">الموقع</a> · <a href="#" style="color:#fff" onclick="logout()">خروج</a></span></header>
 <nav class="tabs" id="tabs"><button data-t="t1" class="on">الحجوزات <i id="bc" hidden></i></button><button data-t="t2">المعرض</button><button data-t="t3">بيانات العيادة</button><button data-t="t4">الأرقام والأسعار</button></nav>
@@ -99,6 +101,12 @@ try{await api('/api/admin/content',b);document.querySelectorAll('.cm').forEach(e
 function tab(id){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('hide',e.id!==id));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));history.replaceState(null,'','#'+id);scrollTo(0,0)}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 if(/^#t[1-4]$/.test(location.hash))tab(location.hash.slice(1));
+(function(){if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+const p=$('install');if(matchMedia('(display-mode:standalone)').matches||navigator.standalone)return;let ev=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;p.hidden=false});
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);if(ios)p.hidden=false;
+p.onclick=async()=>{if(ev){ev.prompt();await ev.userChoice;ev=null;p.hidden=true}else alert(ios?'لتثبيت التطبيق: اضغط زر المشاركة في Safari ثم "إضافة إلى الشاشة الرئيسية"':'لتثبيت التطبيق: من قائمة المتصفح اختر "تثبيت التطبيق"')};
+addEventListener('appinstalled',()=>p.hidden=true)})();
 api('/api/admin/me').then(start).catch(()=>{});
 
 async function loadG(){const l=await fetch('/api/gallery',{cache:'no-store'}).then(r=>r.json());$('gl').innerHTML=l.length?l.map(g=>`<div style="position:relative"><img src="/g/${g.id}.jpg" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block"><button class="r" style="position:absolute;top:4px;left:4px;padding:2px 9px" onclick="delG('${g.id}')">حذف</button></div>`).join(''):'<p class="msg" style="grid-column:1/-1;color:#777">لا توجد صور بعد. القسم مخفي في الموقع.</p>'}
