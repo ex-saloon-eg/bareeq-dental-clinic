@@ -57,7 +57,15 @@ html{background:#060b17;min-height:100%}body{min-height:100vh}#gm,#cm{color:var(
 #install{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:90;margin:0;padding:11px 22px;border-radius:999px;box-shadow:0 10px 26px rgba(0,0,0,.55);white-space:nowrap}#install[hidden]{display:none}
 #gl .gi img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
 #gl .gi>div button{position:absolute;top:4px;left:4px;padding:2px 9px}
+.uprow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+@media(max-width:600px){.uprow{grid-template-columns:1fr}}
+#gl .gp{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:1px solid #e3eeee;border-radius:14px;padding:10px;margin-bottom:10px;background:#fafdfd}
+#gl .giw{position:relative}
+#gl .giw img{width:100%;display:block;border-radius:10px;aspect-ratio:1;object-fit:cover;border:1px solid #d4e5e5}
+#gl .gt{position:absolute;top:6px;inset-inline-start:6px;background:rgba(6,11,23,.8);color:#fff;border-radius:99px;padding:1px 10px;font-size:.75rem;font-weight:700}
 #gl .gi input{margin-top:6px;padding:7px 9px;font-size:.85rem;border-radius:8px}
+#gl .gi .acts{margin-top:6px}
+#gl .gi button{padding:6px 10px;font-size:.8rem;border-radius:8px}
 </style></head><body>
 <button class="pill" id="install" type="button" hidden>✦ ثبّت التطبيق</button>
 <div id="login" class="box"><img src="logo-hero.webp?v=24" alt="بريق Bareeq" width="560" height="253"><h2>لوحة تحكم العيادة</h2><div class="row"><input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password"></div><button onclick="login()" style="width:100%">دخول</button><p class="msg" id="lm"></p></div>
@@ -65,7 +73,10 @@ html{background:#060b17;min-height:100%}body{min-height:100vh}#gm,#cm{color:var(
 <nav class="tabs" id="tabs"><button data-t="t1" class="on">الحجوزات <i id="bc" hidden></i></button><button data-t="t2">المعرض</button><button data-t="t3">بيانات العيادة</button><button data-t="t4">الأرقام والأسعار</button><button data-t="t5">إرسال دعوة</button></nav>
 <main>
 <div class="box tab" id="t1"><h3>الحجوزات</h3><div class="acts" style="margin-bottom:10px"><select id="flt" onchange="loadB()" style="width:auto"><option value="">الكل</option><option value="pending">جديد</option><option value="confirmed">مؤكد</option><option value="done">تم</option><option value="cancelled">ملغي</option></select><button class="o" onclick="loadB()">تحديث</button></div><div id="bks"></div></div>
-<div class="box tab hide" id="t2"><h3>معرض الحالات</h3><p class="msg" style="color:#a9b0c2">ارفع صور حالات حقيقية فقط. القسم لا يظهر في الموقع إلا بعد رفع أول صورة.</p><div class="acts" style="margin-bottom:10px"><input type="file" id="gf" accept="image/*" multiple style="display:none" onchange="upG(this.files)"><input id="gcap" maxlength="80" placeholder="وصف للصور المرفوعة (اختياري، مثال: قبل)" style="flex:1;min-width:180px"><button onclick="$('gf').click()">رفع صور</button><span class="msg" id="gm"></span></div><div id="gl" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px"></div></div>
+<div class="box tab hide" id="t2"><h3>معرض الحالات</h3><p class="msg" style="color:#a9b0c2">كل حالة صورتان: "قبل" تظهر على اليمين و"بعد" على الشمال، وتحت كل صورة وصف تكتبه أنت.</p>
+<div class="uprow"><div><label>صورة قبل (يمين)</label><input type="file" id="gb" accept="image/*" multiple></div><div><label>صورة بعد (شمال)</label><input type="file" id="ga" accept="image/*" multiple></div></div>
+<p><button style="width:100%" onclick="upPairs()">رفع الحالة</button> <span class="msg" id="gm"></span></p>
+<div id="gl"></div></div>
 <div class="box tab hide" id="t3"><h3>بيانات العيادة</h3>
 <div class="row two"><div><label>رقم الهاتف (للعرض)</label><input id="phoneDisplay"></div><div><label>رقم واتساب دولي (بدون +)</label><input id="phoneIntl" dir="ltr"></div></div>
 <div class="row"><label>العنوان</label><input id="address"><label>مواعيد العمل</label><input id="hours"><label>رابط الخريطة (اختياري)</label><input id="mapUrl" dir="ltr"><label>رقم فودافون كاش (اتركه فارغاً لإخفائه)</label><input id="vodafoneCash" dir="ltr"><label>نبذة عن الدكتور</label><textarea id="doctorBio" rows="4"></textarea><label>المؤهلات (سطر لكل مؤهل)</label><textarea id="credentials" rows="4"></textarea></div>
@@ -115,9 +126,18 @@ p.onclick=async()=>{if(ev){ev.prompt();await ev.userChoice;ev=null;p.hidden=true
 addEventListener('appinstalled',()=>p.hidden=true)})();
 api('/api/admin/me').then(start).catch(()=>{});
 
-async function loadG(){const l=await fetch('/api/gallery',{cache:'no-store'}).then(r=>r.json());$('gl').innerHTML=l.length?l.map(g=>`<div class="gi"><div style="position:relative"><img src="/g/${g.id}.jpg"><button class="r" onclick="delG('${g.id}')">حذف</button></div><input maxlength="80" placeholder="وصف الصورة (مثال: قبل)" value="${esc(g.cap||'')}" onchange="capG('${g.id}',this)"></div>`).join(''):'<p class="msg" style="grid-column:1/-1;color:#a9b0c2">لا توجد صور بعد. القسم مخفي في الموقع.</p>'}
+async function loadG(){const l=await fetch('/api/gallery',{cache:'no-store'}).then(r=>r.json());if(!l.length){$('gl').innerHTML='<p class="msg" style="color:#a9b0c2">لا توجد صور بعد. القسم مخفي في الموقع.</p>';return}
+const byP={};l.forEach((g,i)=>{const p=g.pair==null?Math.floor(i/2)+1:g.pair;(byP[p]=byP[p]||[]).push(Object.assign({},g,{i}))});
+$('gl').innerHTML=Object.keys(byP).sort((a,b)=>a-b).map(k=>{const a=byP[k].slice().sort((x,y)=>(x.side==='after'?1:0)-(y.side==='after'?1:0));
+return '<div class="gp">'+a.map(g=>`<div class="gi"><div class="giw"><img src="/g/${g.id}.jpg" alt=""><span class="gt">${g.side==='after'?'بعد':'قبل'}</span></div><input maxlength="80" placeholder="وصف تحت الصورة (اختياري)" value="${esc(g.cap||'')}" onchange="capG('${g.id}',this)"><div class="acts"><button class="o" onclick="swS('${g.id}','${g.side==='after'?'before':'after'}')">${g.side==='after'?'خليها قبل':'خليها بعد'}</button><button class="r" onclick="delG('${g.id}')">حذف</button></div></div>`).join('')+'</div>'}).join('')}
+async function swS(id,side){try{await api('/api/admin/gallery',{id,action:'side',side});loadG()}catch{alert('تعذر التغيير')}}
 async function capG(id,el){el.style.borderColor='';try{await api('/api/admin/gallery',{id,action:'caption',cap:el.value});el.style.borderColor='#2fcf6f'}catch{el.style.borderColor='#a83232';alert('تعذر حفظ الوصف')}}
 async function delG(id){if(confirm('حذف هذه الصورة؟')){await api('/api/admin/gallery',{id,action:'delete'});loadG()}}
 function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{let m=1400,q=.82;const go=()=>{const k=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>{if(!b)return no();if(b.size>650000&&q>.5){q-=.1;m=Math.round(m*.9);return go()}URL.revokeObjectURL(u);ok(b)},'image/jpeg',q)};go()};i.onerror=()=>no();i.src=u})}
-async function upG(fs){let n=0;for(const f of fs){$('gm').textContent='جارٍ الرفع '+(++n)+'/'+fs.length;try{const b=await shrink(f);const r=await fetch('/api/admin/gallery/upload?cap='+encodeURIComponent($('gcap').value.trim()),{method:'POST',headers:{'Content-Type':'image/jpeg'},body:b});if(!r.ok){const j=await r.json().catch(()=>({}));alert(j.error||'فشل رفع صورة');break}}catch{alert('تعذر قراءة الصورة')}}$('gm').textContent='تم';$('gf').value='';loadG()}
+async function upPairs(){const bs=[...$('gb').files],as=[...$('ga').files];const n=Math.max(bs.length,as.length);if(!n)return alert('اختر صورة قبل أو صورة بعد');
+const base=Date.now(),tot=bs.length+as.length;let k=0;try{for(let i=0;i<n;i++){const pair=base+i;
+if(bs[i]){k++;$('gm').textContent='جارٍ الرفع '+k+'/'+tot;await upOne(bs[i],'before',pair)}
+if(as[i]){k++;$('gm').textContent='جارٍ الرفع '+k+'/'+tot;await upOne(as[i],'after',pair)}}
+$('gm').textContent='تم';$('gb').value='';$('ga').value='';loadG()}catch(e){$('gm').textContent='';alert(e.message||'فشل الرفع')}}
+async function upOne(f,side,pair){const b=await shrink(f);const r=await fetch('/api/admin/gallery/upload?side='+side+'&pair='+pair,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:b});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'فشل رفع صورة')}}
 </script></body></html>

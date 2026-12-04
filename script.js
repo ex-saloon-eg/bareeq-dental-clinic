@@ -66,9 +66,13 @@ if (location.search.includes('shot')) document.querySelectorAll('.rv').forEach(e
 /* cases gallery (hidden until photos are uploaded) */
 (function(){let L=[],ix=0;const lb=document.getElementById('lb');if(!lb)return;const im=lb.querySelector('img');
   const lc=document.createElement('div');lc.className='lbc';lb.appendChild(lc);
-  const show=i=>{ix=(i+L.length)%L.length;im.src='/g/'+L[ix].id+'.jpg';lc.textContent=L[ix].cap||'';lc.hidden=!L[ix].cap};
+  const sideOf=g=>g.side==='after'?'بعد':'قبل';
+  const lbl=g=>sideOf(g)+(g.cap?' · '+g.cap:'');
+  const show=i=>{ix=(i+L.length)%L.length;im.src='/g/'+L[ix].id+'.jpg';lc.textContent=lbl(L[ix]);lc.hidden=false};
   fetch('/api/gallery').then(r=>r.json()).then(l=>{L=l;if(!l.length)return;document.getElementById('cases').hidden=false;document.getElementById('navcases').hidden=false;
-    document.getElementById('cg').innerHTML=l.map((g,i)=>`<figure><button data-i="${i}" aria-label="${esc(g.cap||'صورة '+(i+1))}"><img loading="lazy" src="/g/${g.id}.jpg" alt="${esc(g.cap||'حالة '+(i+1))}"></button>${g.cap?`<figcaption>${esc(g.cap)}</figcaption>`:''}</figure>`).join('')}).catch(()=>{});
+    const byP={};l.forEach((g,i)=>{const p=g.pair==null?Math.floor(i/2)+1:g.pair;(byP[p]=byP[p]||[]).push(Object.assign({},g,{_i:i}))});
+    document.getElementById('cg').innerHTML=Object.keys(byP).sort((a,b)=>a-b).map(k=>{const a=byP[k].slice().sort((x,y)=>(x.side==='after'?1:0)-(y.side==='after'?1:0));
+      return '<div class="pair">'+a.map(g=>`<figure><button data-i="${g._i}" aria-label="${esc(lbl(g))}"><span class="tag">${sideOf(g)}</span><img loading="lazy" src="/g/${g.id}.jpg" alt="${esc(lbl(g))}"></button><figcaption>${esc(g.cap||'')}</figcaption></figure>`).join('')+'</div>'}).join('')}).catch(()=>{});
   document.getElementById('cg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(+b.dataset.i);lb.hidden=false});
   lb.addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){show(ix+ +d.dataset.d);return}if(e.target===im)return;lb.hidden=true});
   document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(ix+1);if(e.key==='ArrowRight')show(ix-1)});
@@ -82,4 +86,15 @@ if (location.search.includes('shot')) document.querySelectorAll('.rv').forEach(e
   if(ios)p.hidden=false;
   p.addEventListener('click',async()=>{if(ev){ev.prompt();await ev.userChoice;ev=null;p.hidden=true}else alert(ios?'لتثبيت التطبيق: اضغط زر المشاركة في Safari ثم "إضافة إلى الشاشة الرئيسية"':'لتثبيت التطبيق: افتح قائمة المتصفح ثم "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية"')});
   window.addEventListener('appinstalled',()=>p.hidden=true);
+})();
+
+/* invite a friend (floating, beside the WhatsApp button) */
+(function(){const box=document.getElementById('finv');if(!box)return;const inp=document.getElementById('invNum'),panel=document.getElementById('finvP'),btn=document.getElementById('finvBtn'),msg=document.getElementById('invm'),snd=document.getElementById('invSend');
+  const norm=v=>{let d=String(v).replace(/[\u0660-\u0669]/g,c=>'\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(c)).replace(/[\u06F0-\u06F9]/g,c=>'\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'.indexOf(c)).replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(/^01\d{9}$/.test(d))return '20'+d.slice(1);if(/^1\d{9}$/.test(d))return '20'+d;if(/^201\d{9}$/.test(d))return d;return /^\d{8,15}$/.test(d)&&!d.startsWith('0')?d:''};
+  const T='السلام عليكم ورحمة الله وبركاته\nيسعدنا دعوتك لزيارة عيادة بريق لطب الأسنان، د. محمد وجيه درويش.\nاحجز موعدك من هنا: https://bareeq-clinic.onrender.com';
+  const open=o=>{panel.hidden=!o;btn.setAttribute('aria-expanded',o?'true':'false');if(o)setTimeout(()=>inp.focus(),60)};
+  btn.addEventListener('click',()=>open(panel.hidden));
+  const go=()=>{const n=norm(inp.value);if(!n){msg.textContent='اكتب رقم صحيح';msg.hidden=false;return}msg.hidden=true;const w=window.open('https://wa.me/'+n+'?text='+encodeURIComponent(T),'_blank');if(w)open(false)};
+  snd.addEventListener('click',go);
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
 })();

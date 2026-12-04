@@ -35,7 +35,10 @@ const pushCloud = async () => {
   try { await rc(['SET', KEY, JSON.stringify(db)]); lastCloudSave = Date.now(); lastCloudErr = ''; } catch (e) { dirty = true; lastCloudErr = e.message; console.error('cloud save failed', e.message); timer = setTimeout(pushCloud, 8000); }
 };
 const save = () => { try { fs.writeFileSync(DB + '.tmp', JSON.stringify(db)); fs.renameSync(DB + '.tmp', DB); } catch (e) { console.error('save failed', e.message); } if (CLOUD) { dirty = true; clearTimeout(timer); timer = setTimeout(pushCloud, 400); } };
-const ensure = () => { if (!Array.isArray(db.gallery)) db.gallery = []; if (!Array.isArray(db.bookings)) db.bookings = []; if (!db.content) db.content = {}; };
+const ensure = () => { if (!Array.isArray(db.gallery)) db.gallery = []; if (!Array.isArray(db.bookings)) db.bookings = []; if (!db.content) db.content = {};
+  db.gallery.forEach((g, i) => { if (!Number.isFinite(g.pair)) g.pair = Math.floor(i / 2) + 1; if (g.side !== 'before' && g.side !== 'after') g.side = i % 2 ? 'after' : 'before'; });
+  const mx = db.gallery.reduce((m, g) => Math.max(m, g.pair || 0), 0); if (mx < 0) db.gallery = []; };
+const galPub = () => db.gallery.map(g => ({ id: g.id, ts: g.ts, cap: g.cap || '', pair: g.pair, side: g.side }));
 const content = () => Object.assign({}, DEFAULT_CONTENT, db.content);
 const sign = v => crypto.createHmac('sha256', SECRET).update(v).digest('hex');
 const makeToken = () => { const e = Date.now() + 12 * 3600e3; return e + '.' + sign(String(e)); };
@@ -57,7 +60,7 @@ const srv = http.createServer(async (req, res) => {
   try {
     if (p === '/api/content' && req.method === 'GET') return json(res, 200, content());
     if (p === '/api/health') return json(res, 200, { ok: true, store: CLOUD ? (cloudReady ? 'upstash' : 'upstash-pending') : 'file', lastCloudSave, err: lastCloudErr ? 'yes' : '' });
-    if (p === '/api/gallery' && req.method === 'GET') return json(res, 200, db.gallery.map(g => ({ id: g.id, ts: g.ts, cap: g.cap || '' })), { 'Cache-Control': 'no-cache' });
+    if (p === '/api/gallery' && req.method === 'GET') return json(res, 200, galPub(), { 'Cache-Control': 'no-cache' });
     if (p.startsWith('/g/') && req.method === 'GET') {
       const id = p.slice(3).replace(/\.jpg$/, ''); const fp = path.join(GAL, id + '.jpg');
       if (!/^[a-z0-9]{6,20}$/.test(id)) { res.writeHead(404); return res.end('404'); }
@@ -104,13 +107,22 @@ const srv = http.createServer(async (req, res) => {
         let buf; try { buf = await raw(req, CLOUD ? 7e5 : 6e6); } catch { return json(res, 413, { error: 'الصورة كبيرة جداً' }); }
         if (buf.length < 1000 || buf[0] !== 0xFF || buf[1] !== 0xD8 || buf[2] !== 0xFF) return json(res, 400, { error: 'الملف ليس صورة JPEG صالحة' });
         const id = crypto.randomBytes(8).toString('hex'); if (CLOUD) { try { await rc(['SET', 'bareeq_g_' + id, buf.toString('base64')]); } catch (e) { return json(res, 502, { error: 'تعذر حفظ الصورة في المخزن، حاول مرة أخرى' }); } } fs.writeFileSync(path.join(GAL, id + '.jpg'), buf);
-        let cap = ''; try { cap = clip(decodeURIComponent(new URL(req.url, 'http://x').searchParams.get('cap') || ''), 80); } catch {}
-        db.gallery.push({ id, ts: Date.now(), cap }); save(); return json(res, 200, { ok: true, id });
+        const q = new URL(req.url, 'http://x').searchParams;
+        let cap = ''; try { cap = clip(decodeURIComponent(q.get('cap') || ''), 80); } catch {}
+        const side = q.get('side') === 'after' ? 'after' : 'before';
+        let pair = parseInt(q.get('pair') || '', 10);
+        if (!Number.isFinite(pair) || pair <= 0) {
+          const mx = db.gallery.reduce((m, g) => Math.max(m, g.pair || 0), 0);
+          const taken = db.gallery.some(g => g.pair === mx && g.side === side);
+          pair = side === 'before' || taken || mx === 0 ? mx + 1 : mx;
+        }
+        db.gallery.push({ id, ts: Date.now(), cap, side, pair }); save(); return json(res, 200, { ok: true, id, pair, side });
       }
       if (p === '/api/admin/gallery' && req.method === 'POST') {
         const b = await body(req); const i = db.gallery.findIndex(x => x.id === b.id); if (i < 0) return json(res, 404, { error: 'not found' });
         if (b.action === 'delete') { try { fs.unlinkSync(path.join(GAL, b.id + '.jpg')); } catch {} if (CLOUD) { try { await rc(['DEL', 'bareeq_g_' + b.id]); } catch {} } db.gallery.splice(i, 1); save(); }
         else if (b.action === 'caption') { db.gallery[i].cap = clip(String(b.cap || ''), 80); save(); }
+        else if (b.action === 'side') { db.gallery[i].side = b.side === 'after' ? 'after' : 'before'; save(); }
         return json(res, 200, { ok: true });
       }
       if (p === '/api/admin/content' && req.method === 'GET') return json(res, 200, content());
