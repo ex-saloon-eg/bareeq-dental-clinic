@@ -1,5 +1,5 @@
 // Bareeq dental clinic: static site + bookings + admin. No dependencies.
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
@@ -15,9 +15,27 @@ const DEFAULT_CONTENT = {
   credentials: ['بكالوريوس طب وجراحة الفم والأسنان','خبرة 8 سنوات في طب وجراحة الأسنان','دورات متخصصة في الزراعة والتجميل والتقويم','عضو نقابة أطباء الأسنان'],
   prices: [['الكشف',''],['تنظيف وتلميع',''],['حشو تجميلي',''],['علاج عصب',''],['تبييض الأسنان',''],['زرعة سن',''],['تقويم (كامل)',''],['كشف أطفال','']]
 };
-let db = { content: {}, bookings: [] };
+let db = { content: {}, bookings: [], gallery: [] };
+const UR = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/$/, ''), UT = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const CLOUD = !!(UR && UT), KEY = process.env.STORE_KEY || 'bareeq_db_v1';
+let cloudReady = !CLOUD, lastCloudErr = '', lastCloudSave = 0;
+const rc = async cmd => { const r = await fetch(UR, { method: 'POST', headers: { Authorization: 'Bearer ' + UT, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(15000) }); const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || ('http ' + r.status)); return j.result; };
 try { db = JSON.parse(fs.readFileSync(DB, 'utf8')); } catch {}
-const save = () => { try { fs.writeFileSync(DB + '.tmp', JSON.stringify(db)); fs.renameSync(DB + '.tmp', DB); } catch (e) { console.error('save failed', e.message); } };
+const loadCloud = async () => {
+  try {
+    const v = await rc(['GET', KEY]);
+    if (v) { db = JSON.parse(v); } else if (db.bookings.length || Object.keys(db.content).length || (db.gallery || []).length) { await rc(['SET', KEY, JSON.stringify(db)]); }
+    cloudReady = true; lastCloudErr = ''; return true;
+  } catch (e) { lastCloudErr = e.message; console.error('cloud load failed', e.message); return false; }
+};
+let timer = null, dirty = false;
+const pushCloud = async () => {
+  if (!CLOUD || !dirty) return; if (!cloudReady) { if (!(await loadCloud())) { timer = setTimeout(pushCloud, 8000); return; } }
+  dirty = false;
+  try { await rc(['SET', KEY, JSON.stringify(db)]); lastCloudSave = Date.now(); lastCloudErr = ''; } catch (e) { dirty = true; lastCloudErr = e.message; console.error('cloud save failed', e.message); timer = setTimeout(pushCloud, 8000); }
+};
+const save = () => { try { fs.writeFileSync(DB + '.tmp', JSON.stringify(db)); fs.renameSync(DB + '.tmp', DB); } catch (e) { console.error('save failed', e.message); } if (CLOUD) { dirty = true; clearTimeout(timer); timer = setTimeout(pushCloud, 400); } };
+const ensure = () => { if (!Array.isArray(db.gallery)) db.gallery = []; if (!Array.isArray(db.bookings)) db.bookings = []; if (!db.content) db.content = {}; };
 const content = () => Object.assign({}, DEFAULT_CONTENT, db.content);
 const sign = v => crypto.createHmac('sha256', SECRET).update(v).digest('hex');
 const makeToken = () => { const e = Date.now() + 12 * 3600e3; return e + '.' + sign(String(e)); };
@@ -25,23 +43,26 @@ const okToken = t => { if (!ADMIN_PASSWORD || !t) return false; const [e, s] = t
 const cookie = req => Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map(c => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
 const fails = {};
 const GAL = path.join(DATA_DIR, 'gallery'); fs.mkdirSync(GAL, { recursive: true });
-if (!Array.isArray(db.gallery)) db.gallery = [];
 const raw = (req, max) => new Promise((ok, no) => { const a = []; let n = 0; req.on('data', c => { n += c.length; if (n > max) { no(new Error('big')); req.destroy(); } else a.push(c); }); req.on('end', () => ok(Buffer.concat(a))); req.on('error', no); });
 const MIME = { '.json': 'application/json', '.webmanifest': 'application/manifest+json',  '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const json = (res, code, o, h = {}) => { res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, h)); res.end(JSON.stringify(o)); };
 const body = req => new Promise(r => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e5) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const west = s => s.replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0);
 const clip = (s, n) => west(String(s == null ? '' : s)).slice(0, n);
-const bookRate = {};
-http.createServer(async (req, res) => {
+const bookRate = {}; const ZC = new Map();
+const srv = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const p = u.pathname;
   try {
     if (p === '/api/content' && req.method === 'GET') return json(res, 200, content());
-    if (p === '/api/gallery' && req.method === 'GET') return json(res, 200, db.gallery.filter(g => fs.existsSync(path.join(GAL, g.id + '.jpg'))).map(g => ({ id: g.id, ts: g.ts })), { 'Cache-Control': 'no-cache' });
+    if (p === '/api/health') return json(res, 200, { ok: true, store: CLOUD ? (cloudReady ? 'upstash' : 'upstash-pending') : 'file', lastCloudSave, err: lastCloudErr ? 'yes' : '' });
+    if (p === '/api/gallery' && req.method === 'GET') return json(res, 200, db.gallery.map(g => ({ id: g.id, ts: g.ts })), { 'Cache-Control': 'no-cache' });
     if (p.startsWith('/g/') && req.method === 'GET') {
       const id = p.slice(3).replace(/\.jpg$/, ''); const fp = path.join(GAL, id + '.jpg');
-      if (!/^[a-z0-9]{6,20}$/.test(id) || !fs.existsSync(fp)) { res.writeHead(404); return res.end('404'); }
-      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' }); return fs.createReadStream(fp).pipe(res);
+      if (!/^[a-z0-9]{6,20}$/.test(id)) { res.writeHead(404); return res.end('404'); }
+      let buf = null; try { buf = fs.readFileSync(fp); } catch {}
+      if (!buf && CLOUD) { try { const v = await rc(['GET', 'bareeq_g_' + id]); if (v) { buf = Buffer.from(v, 'base64'); fs.writeFileSync(fp, buf); } } catch (e) { console.error('img load', e.message); } }
+      if (!buf) { res.writeHead(404); return res.end('404'); }
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Length': buf.length }); return res.end(buf);
     }
     if (p === '/api/book' && req.method === 'POST') {
       const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress; const now = Date.now();
@@ -78,14 +99,14 @@ http.createServer(async (req, res) => {
       }
       if (p === '/api/admin/gallery/upload' && req.method === 'POST') {
         if (db.gallery.length >= 60) return json(res, 400, { error: 'الحد الأقصى 60 صورة. احذف بعض الصور أولاً' });
-        let buf; try { buf = await raw(req, 6e6); } catch { return json(res, 413, { error: 'الصورة كبيرة جداً' }); }
+        let buf; try { buf = await raw(req, CLOUD ? 7e5 : 6e6); } catch { return json(res, 413, { error: 'الصورة كبيرة جداً' }); }
         if (buf.length < 1000 || buf[0] !== 0xFF || buf[1] !== 0xD8 || buf[2] !== 0xFF) return json(res, 400, { error: 'الملف ليس صورة JPEG صالحة' });
-        const id = crypto.randomBytes(8).toString('hex'); fs.writeFileSync(path.join(GAL, id + '.jpg'), buf);
+        const id = crypto.randomBytes(8).toString('hex'); if (CLOUD) { try { await rc(['SET', 'bareeq_g_' + id, buf.toString('base64')]); } catch (e) { return json(res, 502, { error: 'تعذر حفظ الصورة في المخزن، حاول مرة أخرى' }); } } fs.writeFileSync(path.join(GAL, id + '.jpg'), buf);
         db.gallery.push({ id, ts: Date.now() }); save(); return json(res, 200, { ok: true, id });
       }
       if (p === '/api/admin/gallery' && req.method === 'POST') {
         const b = await body(req); const i = db.gallery.findIndex(x => x.id === b.id); if (i < 0) return json(res, 404, { error: 'not found' });
-        if (b.action === 'delete') { try { fs.unlinkSync(path.join(GAL, b.id + '.jpg')); } catch {} db.gallery.splice(i, 1); save(); }
+        if (b.action === 'delete') { try { fs.unlinkSync(path.join(GAL, b.id + '.jpg')); } catch {} if (CLOUD) { try { await rc(['DEL', 'bareeq_g_' + b.id]); } catch {} } db.gallery.splice(i, 1); save(); }
         return json(res, 200, { ok: true });
       }
       if (p === '/api/admin/content' && req.method === 'GET') return json(res, 200, content());
@@ -101,10 +122,21 @@ http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not found' });
     }
     let f = p === '/' ? '/index.html' : p === '/admin' ? '/admin.html' : p;
-    const fp = path.normalize(path.join(PUB, f));
-    if (!fp.startsWith(PUB) || fp.slice(PUB.length+1).includes('/') || BLOCK.has(path.basename(fp)) || /^\./.test(path.basename(fp)) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('404'); }
-    const ext = path.extname(fp);
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN' });
+    const fp = path.normalize(path.join(PUB, f)); const rel = fp.slice(PUB.length + 1);
+    const okDir = !rel.includes('/') || /^fonts\/[\w.-]+$/.test(rel);
+    if (!fp.startsWith(PUB) || !okDir || BLOCK.has(path.basename(fp)) || /^\./.test(path.basename(fp)) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('404'); }
+    const ext = path.extname(fp), st = fs.statSync(fp), etag = 'W/"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"';
+    const long = u.searchParams.has('v') || rel.startsWith('fonts/');
+    const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'ETag': etag, 'Vary': 'Accept-Encoding', 'Cache-Control': (ext === '.html' || rel === 'sw.js') ? 'no-cache' : long ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN' };
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
+    if (/^\.(html|css|js|json|svg|webmanifest)$/.test(ext)) {
+      const ae = String(req.headers['accept-encoding'] || ''); const enc = /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : '';
+      const ck = fp + '|' + etag + '|' + enc; let buf = ZC.get(ck);
+      if (!buf) { const raw0 = fs.readFileSync(fp); buf = enc === 'br' ? zlib.brotliCompressSync(raw0, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : enc === 'gzip' ? zlib.gzipSync(raw0, { level: 9 }) : raw0; if (ZC.size > 200) ZC.clear(); ZC.set(ck, buf); }
+      if (enc) h['Content-Encoding'] = enc; h['Content-Length'] = buf.length; res.writeHead(200, h); return res.end(buf);
+    }
+    h['Content-Length'] = st.size; res.writeHead(200, h);
     fs.createReadStream(fp).pipe(res);
   } catch (e) { console.error(e); json(res, 500, { error: 'server' }); }
-}).listen(PORT, () => console.log('Bareeq clinic on :' + PORT + (ADMIN_PASSWORD ? '' : ' (ADMIN_PASSWORD not set: admin disabled)')));
+});
+(async () => { if (CLOUD) await loadCloud(); ensure(); srv.listen(PORT, () => console.log('Bareeq clinic on :' + PORT + ' store=' + (CLOUD ? (cloudReady ? 'upstash' : 'file(upstash pending)') : 'file') + (ADMIN_PASSWORD ? '' : ' (ADMIN_PASSWORD not set: admin disabled)'))); })();
