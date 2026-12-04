@@ -106,3 +106,12 @@ footer .brand b{color:#fff}
  .gal{grid-template-columns:1fr;gap:0;margin:24px -5vw 10px;max-width:none}.gal img{border-radius:0}
  .f1{right:14px;top:14px}
 }
+
+/* hero doctor rectangle */
+figure.hero-img{margin:0;position:relative}
+figure.hero-img>img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;object-position:50% 15%;border-radius:0;box-shadow:none}
+figure.hero-img figcaption{display:flex;flex-direction:column;gap:2px;padding:12px 4px 0;line-height:1.4}
+figure.hero-img figcaption b{font-size:1.05rem;color:var(--ink,#0f2b2e)}
+figure.hero-img figcaption small{color:var(--mut);font-weight:600}
+@media(min-width:861px){figure.hero-img>img{border-radius:12px}}
+@media(max-width:860px){figure.hero-img{margin:0 -5vw}figure.hero-img figcaption{padding:12px 5vw 0}}
