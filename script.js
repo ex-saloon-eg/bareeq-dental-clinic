@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function render(C) {
   Object.assign(CONFIG, C);
-  $('phoneTxt').textContent = C.phoneDisplay; $('addr').textContent = C.address; $('hours').textContent = C.hours;
+  $('phoneTxt').textContent = C.phoneDisplay; $('addr').textContent = C.address; $('hours').innerHTML = String(C.hours||'').split(/\s*[·\n]\s*/).filter(Boolean).map(p => `<span class="hl">${esc(p)}</span>`).join('');
   document.querySelectorAll('[data-call]').forEach(a => a.href = 'tel:+' + C.phoneIntl);
   document.querySelectorAll('[data-wa]').forEach(a => { a.href = wa('أهلاً عيادة بريق، أريد الاستفسار عن حجز موعد.'); a.target = '_blank'; a.rel = 'noopener'; });
   if (C.stats && C.stats.length) $('stats').innerHTML = C.stats.map(s => `<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('');
@@ -30,7 +30,7 @@ fetch('/api/content').then(r => r.json()).then(render).catch(() => render({}));
   const base=new Date(Date.UTC(+nowP.year,+nowP.month-1,+nowP.day,12));
   for(let i=0;i<14;i++){const d=new Date(base.getTime()+i*864e5),dow=d.getUTCDay(),key=d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());
     if(!slots(key,dow).length) continue;
-    const o=document.createElement('option');o.value=key;o.dataset.dow=dow;o.textContent=(i===0?'اليوم':i===1?'غداً':names[dow])+' · '+pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1);dsel.appendChild(o)}
+    const o=document.createElement('option');o.value=key;o.dataset.dow=dow;o.textContent=names[dow]+' ' + d.getUTCDate()+'/'+(d.getUTCMonth()+1)+'/'+d.getUTCFullYear();dsel.appendChild(o)}
   dsel.addEventListener('change',()=>{const o=dsel.selectedOptions[0];tsel.innerHTML='';
     if(!o||!o.value){tsel.disabled=true;tsel.innerHTML='<option value="">اختر اليوم أولاً</option>';return}
     tsel.disabled=false;tsel.innerHTML='<option value="">اختر الساعة</option>'+slots(o.value,+o.dataset.dow).map(m=>`<option value="${pad(Math.floor(m/60))}:${pad(m%60)}">${fmt(m)}</option>`).join('')});
@@ -52,3 +52,6 @@ document.querySelectorAll('#menu a').forEach(a => a.addEventListener('click', ()
 const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: .12 });
 document.querySelectorAll('.card,.why,.steps>div,.split-img').forEach(el => { el.classList.add('rv'); io.observe(el); });
 if (location.search.includes('shot')) document.querySelectorAll('.rv').forEach(e => e.classList.add('in'));
+
+/* Western digits only */
+(function(){const W=t=>t.replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).replace(/[\u06F0-\u06F9]/g,d=>d.charCodeAt(0)-0x6F0);const fix=()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const v=W(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}};fix();new MutationObserver(fix).observe(document.body,{childList:true,subtree:true,characterData:false})})();
