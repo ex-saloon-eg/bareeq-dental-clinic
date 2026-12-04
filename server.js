@@ -9,7 +9,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const DB = path.join(DATA_DIR, 'db.json');
 const DEFAULT_CONTENT = {
   phoneDisplay: '+20 10 99997058', phoneIntl: '201099997058',
-  address: 'لاصيفر امام المدرسة الإعدادية', hours: 'يومياً من 11:00 AM إلى 11:00 PM · الجمعة من 1:00 PM إلى 11:00 PM', mapUrl: '', vodafoneCash: '01099997058',
+  address: 'لاصيفر امام المدرسة الإعدادية', hours: 'السبت إلى الخميس: 1:00 PM إلى 9:00 PM · الجمعة: إجازة', mapUrl: '', vodafoneCash: '01099997058',
   stats: [['8','سنوات خبرة'],['+3000','مريض'],['6','تخصصات'],['100%','تعقيم']],
   doctorBio: 'أؤمن أن الأسنان الصحية تبدأ بثقة المريض. في عيادة بريق نشرح لك حالتك وخياراتك بوضوح، ونعالجك بهدوء وبدون ألم، بخطة علاج تناسب احتياجك وميزانيتك.',
   credentials: ['بكالوريوس طب وجراحة الفم والأسنان','خبرة 8 سنوات في طب وجراحة الأسنان','دورات متخصصة في الزراعة والتجميل والتقويم','عضو نقابة أطباء الأسنان'],
@@ -74,7 +74,7 @@ const srv = http.createServer(async (req, res) => {
       const name = clip(b.name, 80).trim(), phone = clip(b.phone, 30).trim();
       if (!name || !/^[0-9+\s()-]{7,20}$/.test(phone)) return json(res, 400, { error: 'بيانات غير صحيحة' });
       if (b.date && !/^\d{4}-\d{2}-\d{2}$/.test(b.date)) return json(res, 400, { error: 'اليوم غير صحيح' });
-      if (b.time) { const m = /^(\d{2}):(\d{2})$/.exec(b.time || ''); const dow = b.date ? new Date(b.date + 'T12:00:00Z').getUTCDay() : -1; const lo = dow === 5 ? 13 : 11; if (!m || +m[1] < lo || +m[1] > 22 || (+m[2] !== 0 && +m[2] !== 30)) return json(res, 400, { error: 'الساعة خارج مواعيد العمل' }); }
+      if (b.time) { const m = /^(\d{2}):(\d{2})$/.exec(b.time || ''); const dow = b.date ? new Date(b.date + 'T12:00:00Z').getUTCDay() : -1; if (!m || dow === 5 || +m[1] < 13 || +m[1] > 20 || (+m[2] !== 0 && +m[2] !== 30)) return json(res, 400, { error: 'الساعة خارج مواعيد العمل' }); }
       const bk = { id: 'BR' + crypto.randomInt(10000, 99999), name, phone, service: clip(b.service, 60), date: clip(b.date, 10), time: clip(b.time, 5), note: clip(b.note, 300), status: 'pending', createdAt: new Date().toISOString() };
       db.bookings.unshift(bk); db.bookings = db.bookings.slice(0, 2000); save();
       return json(res, 200, { ok: true, id: bk.id });

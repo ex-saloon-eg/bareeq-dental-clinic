@@ -21,14 +21,14 @@ const wa = t => 'https://wa.me/' + CONFIG.phoneIntl + (t ? '?text=' + encodeURIC
 $('yr').textContent = new Date().getFullYear();
 fetch('/api/content').then(r => r.json()).then(render).catch(() => render({}));
 
-/* day/time pickers (Africa/Cairo), hours: daily 11:00-23:00, Friday 13:00-23:00 */
+/* day/time pickers (Africa/Cairo), hours: Sat-Thu 13:00-21:00, Friday closed */
 (function(){
   const dsel=$('bday'), tsel=$('btime'); if(!dsel) return;
   const tz='Africa/Cairo', pad=n=>String(n).padStart(2,'0');
   const parts=d=>{const o={};new Intl.DateTimeFormat('en-GB',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).forEach(p=>o[p.type]=p.value);return o};
   const nowP=parts(new Date()), todayKey=nowP.year+'-'+nowP.month+'-'+nowP.day, nowMin=(+nowP.hour)*60+(+nowP.minute);
   const names=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-  const hrs=dow=>dow===5?[13,23]:[11,23];
+  const hrs=dow=>dow===5?[0,0]:[13,21];
   const fmt=m=>{const h=Math.floor(m/60),mm=m%60,ap=h>=12?'PM':'AM',h12=h%12||12;return h12+':'+pad(mm)+' '+ap};
   const slots=(key,dow)=>{const [a,b]=hrs(dow);const out=[];for(let m=a*60;m<b*60;m+=30){ if(key===todayKey&&m<=nowMin+30) continue; out.push(m);}return out};
   const base=new Date(Date.UTC(+nowP.year,+nowP.month-1,+nowP.day,12));
