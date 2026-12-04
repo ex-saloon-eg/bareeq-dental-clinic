@@ -59,6 +59,9 @@ html{background:#060b17;min-height:100%}body{min-height:100vh}#gm,#cm{color:var(
 #gl .gi>div button{position:absolute;top:4px;left:4px;padding:2px 9px}
 .uprow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 @media(max-width:600px){.uprow{grid-template-columns:1fr}}
+.up-l{display:block;margin:0 0 6px;font-size:.9rem;font-weight:600;color:#cfc8b2}
+.pick{width:100%;background:transparent;color:var(--gold2);border:1px solid rgba(212,167,58,.45);border-radius:10px;padding:10px 12px;font-size:.88rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;text-align:center}
+.pick.on{border-color:#2fcf6f;color:#a7f0c4}
 #gl .gp{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:1px solid #e3eeee;border-radius:14px;padding:10px;margin-bottom:10px;background:#fafdfd}
 #gl .giw{position:relative}
 #gl .giw img{width:100%;display:block;border-radius:10px;aspect-ratio:1;object-fit:cover;border:1px solid #d4e5e5}
@@ -74,7 +77,7 @@ html{background:#060b17;min-height:100%}body{min-height:100vh}#gm,#cm{color:var(
 <main>
 <div class="box tab" id="t1"><h3>الحجوزات</h3><div class="acts" style="margin-bottom:10px"><select id="flt" onchange="loadB()" style="width:auto"><option value="">الكل</option><option value="pending">جديد</option><option value="confirmed">مؤكد</option><option value="done">تم</option><option value="cancelled">ملغي</option></select><button class="o" onclick="loadB()">تحديث</button></div><div id="bks"></div></div>
 <div class="box tab hide" id="t2"><h3>معرض الحالات</h3><p class="msg" style="color:#a9b0c2">كل حالة صورتان: "قبل" تظهر على اليمين و"بعد" على الشمال، وتحت كل صورة وصف تكتبه أنت.</p>
-<div class="uprow"><div><label>صورة قبل (يمين)</label><input type="file" id="gb" accept="image/*" multiple></div><div><label>صورة بعد (شمال)</label><input type="file" id="ga" accept="image/*" multiple></div></div>
+<div class="uprow"><div><span class="up-l">صورة قبل (يمين)</span><input type="file" id="gb" accept="image/*" multiple hidden onchange="pickTxt(this,'gbL')"><button type="button" class="pick" id="gbL" onclick="document.getElementById('gb').click()">اختيار صورة</button></div><div><span class="up-l">صورة بعد (شمال)</span><input type="file" id="ga" accept="image/*" multiple hidden onchange="pickTxt(this,'gaL')"><button type="button" class="pick" id="gaL" onclick="document.getElementById('ga').click()">اختيار صورة</button></div></div>
 <p><button style="width:100%" onclick="upPairs()">رفع الحالة</button> <span class="msg" id="gm"></span></p>
 <div id="gl"></div></div>
 <div class="box tab hide" id="t3"><h3>بيانات العيادة</h3>
@@ -134,10 +137,11 @@ async function swS(id,side){try{await api('/api/admin/gallery',{id,action:'side'
 async function capG(id,el){el.style.borderColor='';try{await api('/api/admin/gallery',{id,action:'caption',cap:el.value});el.style.borderColor='#2fcf6f'}catch{el.style.borderColor='#a83232';alert('تعذر حفظ الوصف')}}
 async function delG(id){if(confirm('حذف هذه الصورة؟')){await api('/api/admin/gallery',{id,action:'delete'});loadG()}}
 function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{let m=1400,q=.82;const go=()=>{const k=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>{if(!b)return no();if(b.size>650000&&q>.5){q-=.1;m=Math.round(m*.9);return go()}URL.revokeObjectURL(u);ok(b)},'image/jpeg',q)};go()};i.onerror=()=>no();i.src=u})}
+function pickTxt(inp,btnId){const b=document.getElementById(btnId),n=inp.files.length;b.textContent=n?(n===1?inp.files[0].name:n+' صور مختارة'):'اختيار صورة';b.classList.toggle('on',!!n)}
 async function upPairs(){const bs=[...$('gb').files],as=[...$('ga').files];const n=Math.max(bs.length,as.length);if(!n)return alert('اختر صورة قبل أو صورة بعد');
 const base=Date.now(),tot=bs.length+as.length;let k=0;try{for(let i=0;i<n;i++){const pair=base+i;
 if(bs[i]){k++;$('gm').textContent='جارٍ الرفع '+k+'/'+tot;await upOne(bs[i],'before',pair)}
 if(as[i]){k++;$('gm').textContent='جارٍ الرفع '+k+'/'+tot;await upOne(as[i],'after',pair)}}
-$('gm').textContent='تم';$('gb').value='';$('ga').value='';loadG()}catch(e){$('gm').textContent='';alert(e.message||'فشل الرفع')}}
+$('gm').textContent='تم';$('gb').value='';$('ga').value='';pickTxt($('gb'),'gbL');pickTxt($('ga'),'gaL');loadG()}catch(e){$('gm').textContent='';alert(e.message||'فشل الرفع')}}
 async function upOne(f,side,pair){const b=await shrink(f);const r=await fetch('/api/admin/gallery/upload?side='+side+'&pair='+pair,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:b});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'فشل رفع صورة')}}
 </script></body></html>
