@@ -25,7 +25,7 @@ fetch('/api/content').then(r => r.json()).then(render).catch(() => render({}));
   const nowP=parts(new Date()), todayKey=nowP.year+'-'+nowP.month+'-'+nowP.day, nowMin=(+nowP.hour)*60+(+nowP.minute);
   const names=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const hrs=dow=>dow===5?[13,23]:[11,23];
-  const fmt=m=>{const h=Math.floor(m/60),mm=m%60,ap=h>=12?'م':'ص',h12=h%12||12;return h12+':'+pad(mm)+' '+ap};
+  const fmt=m=>{const h=Math.floor(m/60),mm=m%60,ap=h>=12?'PM':'AM',h12=h%12||12;return h12+':'+pad(mm)+' '+ap};
   const slots=(key,dow)=>{const [a,b]=hrs(dow);const out=[];for(let m=a*60;m<b*60;m+=30){ if(key===todayKey&&m<=nowMin+30) continue; out.push(m);}return out};
   const base=new Date(Date.UTC(+nowP.year,+nowP.month-1,+nowP.day,12));
   for(let i=0;i<14;i++){const d=new Date(base.getTime()+i*864e5),dow=d.getUTCDay(),key=d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());

@@ -37,11 +37,12 @@ async function start(){$('login').classList.add('hide');$('app').classList.remov
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const L={pending:'جديد',confirmed:'مؤكد',cancelled:'ملغي',done:'تم'};
 let B=[];
+const ap=t=>{const[h,m]=t.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+' '+(h>=12?'PM':'AM')};
 async function loadB(){B=await api('/api/admin/bookings');const f=$('flt').value;const l=B.filter(b=>!f||b.status===f);
-$('bks').innerHTML=l.length?l.map(b=>`<div class="bk"><div><b>${esc(b.name)}</b> · <span dir="ltr">${esc(b.phone)}</span> <span class="st ${b.status}">${L[b.status]}</span></div><div>${esc(b.service)} · الموعد المطلوب: ${esc(b.date||'غير محدد')}${b.time?' · '+esc(b.time):''} <small>(${esc(b.id)})</small></div>${b.note?`<div>ملاحظة: ${esc(b.note)}</div>`:''}${b.confirmDate?`<div>الموعد المؤكد: ${esc(b.confirmDate)}</div>`:''}<div class="acts"><button class="g" onclick="confirmB('${b.id}')">تأكيد وإرسال واتساب</button><button class="o" onclick="setS('${b.id}','done')">تم</button><button class="o" onclick="setS('${b.id}','cancelled')">إلغاء</button><button class="r" onclick="del('${b.id}')">حذف</button></div></div>`).join(''):'<p>لا توجد حجوزات.</p>'}
+$('bks').innerHTML=l.length?l.map(b=>`<div class="bk"><div><b>${esc(b.name)}</b> · <span dir="ltr">${esc(b.phone)}</span> <span class="st ${b.status}">${L[b.status]}</span></div><div>${esc(b.service)} · الموعد المطلوب: ${esc(b.date||'غير محدد')}${b.time?' · '+ap(b.time):''} <small>(${esc(b.id)})</small></div>${b.note?`<div>ملاحظة: ${esc(b.note)}</div>`:''}${b.confirmDate?`<div>الموعد المؤكد: ${esc(b.confirmDate)}</div>`:''}<div class="acts"><button class="g" onclick="confirmB('${b.id}')">تأكيد وإرسال واتساب</button><button class="o" onclick="setS('${b.id}','done')">تم</button><button class="o" onclick="setS('${b.id}','cancelled')">إلغاء</button><button class="r" onclick="del('${b.id}')">حذف</button></div></div>`).join(''):'<p>لا توجد حجوزات.</p>'}
 async function setS(id,status,confirmDate){await api('/api/admin/booking',{id,status,confirmDate});loadB()}
 async function del(id){if(confirm('حذف الحجز؟')){await api('/api/admin/booking',{id,action:'delete'});loadB()}}
-async function confirmB(id){const b=B.find(x=>x.id===id);const d=prompt('اكتب موعد التأكيد (اليوم والساعة):',(b.date||'')+(b.time?' '+b.time:''));if(!d)return;await setS(id,'confirmed',d);
+async function confirmB(id){const b=B.find(x=>x.id===id);const d=prompt('اكتب موعد التأكيد (اليوم والساعة):',(b.date||'')+(b.time?' '+ap(b.time):''));if(!d)return;await setS(id,'confirmed',d);
 let n=b.phone.replace(/\D/g,'');if(n.startsWith('0'))n='20'+n.slice(1);
 window.open('https://wa.me/'+n+'?text='+encodeURIComponent(`أهلاً ${b.name}، تم تأكيد موعدك في عيادة بريق لطب الأسنان (${b.service}) يوم: ${d}. رقم الحجز: ${b.id}. نتشرف بزيارتك.`),'_blank')}
 let C={};
