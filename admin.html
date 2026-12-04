@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة تحكم بريق</title>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="favicon.png"><meta name="theme-color" content="#060b17"><link rel="preload" href="/fonts/Cairo-ar.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <style>
 *{box-sizing:border-box}body{font-family:Cairo,sans-serif;background:#f1f7f7;margin:0;color:#10272b}
 header{background:#0a5d63;color:#fff;padding:14px 5vw;display:flex;justify-content:space-between;align-items:center}
@@ -16,9 +16,32 @@ button.g{background:#25a65a}button.r{background:#c0392b}button.o{background:#e8f
 .pr{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:6px}
 #login{max-width:360px;margin:12vh auto}.hide{display:none}.msg{color:#c0392b;min-height:1.4em}
 @media(max-width:600px){.two{grid-template-columns:1fr}}
+@font-face{font-family:Cairo;font-weight:400 800;font-display:swap;src:url(/fonts/Cairo-ar.woff2?v=1) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC,U+200C-200E}
+@font-face{font-family:Cairo;font-weight:400 800;font-display:swap;src:url(/fonts/Cairo-la.woff2?v=1) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+:root{--gold:#d4a73a;--gold2:#f1d581;--gg:linear-gradient(135deg,#f6dc8e,#d4a73a 55%,#a8791f);--line:rgba(212,167,58,.28)}
+body{background:radial-gradient(1000px 500px at 50% -120px,rgba(212,167,58,.14),transparent 70%),#060b17;color:#ece8db}
+header{background:rgba(6,11,23,.92);border-bottom:1px solid var(--line);color:#fff;position:sticky;top:0;z-index:5;backdrop-filter:blur(8px)}
+header a{color:var(--gold2)!important;text-decoration:none;font-weight:600}header b{font-size:1.05rem;color:#fff}
+.hl{display:flex;align-items:center;gap:10px}.hl img{height:44px;width:auto;display:block}
+.box{background:linear-gradient(160deg,rgba(18,27,50,.95),rgba(9,14,29,.98));border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+.box h2,.box h3{color:var(--gold2);margin-top:0}
+input,textarea,select{background:#0a1124;color:#fff;border:1.5px solid rgba(212,167,58,.3)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(212,167,58,.18)}
+::placeholder{color:#7d869b}select option{background:#0a1124}
+label{color:#cfc8b2}
+button{background:var(--gg);color:#1b1405;box-shadow:0 6px 18px rgba(212,167,58,.2)}
+button.g{background:linear-gradient(145deg,#2fcf6f,#128c4a);color:#fff;box-shadow:none}button.r{background:#a83232;color:#fff;box-shadow:none}
+button.o{background:transparent;color:var(--gold2);border:1px solid var(--gold);box-shadow:none}
+.bk{background:rgba(255,255,255,.03);border:1px solid rgba(212,167,58,.2)}
+.st{color:#1b1405}.pending{background:#f1d581}.confirmed{background:#7fe0a3}.cancelled{background:#f0a0a0}.done{background:#aebfff}
+.msg{color:#ff8f8f}.box .msg[style]{color:#a9b0c2!important}
+#login{max-width:380px;margin:9vh auto;padding:26px 22px;text-align:center}
+#login img{width:210px;max-width:70%;height:auto;margin:0 auto 6px;display:block;filter:drop-shadow(0 6px 24px rgba(212,167,58,.35))}
+#login h2{font-size:1.15rem;color:#fff;margin:6px 0 16px}
+#login input{text-align:center}
 </style></head><body>
-<div id="login" class="box"><h2>لوحة تحكم عيادة بريق</h2><div class="row"><input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password"></div><button onclick="login()" style="width:100%">دخول</button><p class="msg" id="lm"></p></div>
-<div id="app" class="hide"><header><b>لوحة تحكم بريق</b><span><a href="/" style="color:#fff">الموقع</a> · <a href="#" style="color:#fff" onclick="logout()">خروج</a></span></header>
+<div id="login" class="box"><img src="logo-hero.webp?v=24" alt="بريق Bareeq" width="560" height="253"><h2>لوحة تحكم العيادة</h2><div class="row"><input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password"></div><button onclick="login()" style="width:100%">دخول</button><p class="msg" id="lm"></p></div>
+<div id="app" class="hide"><header><span class="hl"><img src="logo-hero.webp?v=24" alt="بريق" width="560" height="253"><b>لوحة التحكم</b></span><span><a href="/" style="color:#fff">الموقع</a> · <a href="#" style="color:#fff" onclick="logout()">خروج</a></span></header>
 <main>
 <div class="box"><h3>الحجوزات</h3><div class="acts" style="margin-bottom:10px"><select id="flt" onchange="loadB()" style="width:auto"><option value="">الكل</option><option value="pending">جديد</option><option value="confirmed">مؤكد</option><option value="done">تم</option><option value="cancelled">ملغي</option></select><button class="o" onclick="loadB()">تحديث</button></div><div id="bks"></div></div>
 <div class="box"><h3>معرض الحالات</h3><p class="msg" style="color:#555">ارفع صور حالات حقيقية فقط. القسم لا يظهر في الموقع إلا بعد رفع أول صورة.</p><div class="acts" style="margin-bottom:10px"><input type="file" id="gf" accept="image/*" multiple style="display:none" onchange="upG(this.files)"><button onclick="$('gf').click()">رفع صور</button><span class="msg" id="gm"></span></div><div id="gl" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px"></div></div>
