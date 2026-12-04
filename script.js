@@ -1,4 +1,4 @@
-const CONFIG = { phoneDisplay: "+20 10 99997058", phoneIntl: "201099997058", address: "لاصيفر البلد", hours: "", mapUrl: "", stats: [], prices: [], credentials: [], doctorBio: "" };
+const CONFIG = { phoneDisplay: "+20 10 99997058", phoneIntl: "201099997058", address: "لاصيفر امام المدرسة الإعدادية", hours: "", mapUrl: "", stats: [], prices: [], credentials: [], doctorBio: "" };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function render(C) {
