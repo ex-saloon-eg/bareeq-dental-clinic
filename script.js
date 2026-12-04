@@ -43,13 +43,16 @@ fetch('/api/content').then(r => r.json()).then(render).catch(() => render({}));
 $('form').addEventListener('submit', async e => {
   e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector('button'), out = $('fmsg');
   btn.disabled = true; out.textContent = '';
+  let w = null; try { w = window.open('', '_blank'); } catch (_) {}
   try {
     const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(f)) });
     const j = await r.json(); if (!r.ok) throw j;
-    const msg = `السلام عليكم ورحمة الله وبركاته\nحجز جديد - عيادة بريق\nرقم الحجز: ${j.id}\nالاسم: ${f.get('name')}\nالخدمة: ${f.get('service')}\nالموعد: ${window.__fmtDay()} - ${window.__fmtTime()}`;
-    out.innerHTML = `✅ تم استلام طلبك (رقم ${esc(j.id)}). سنتواصل معك لتأكيد الموعد. <a href="${wa(msg)}" target="_blank" rel="noopener">أرسل نسخة على واتساب</a>`;
+    const msg = `السلام عليكم ورحمة الله وبركاته\nحجز جديد - عيادة بريق\nرقم الحجز: ${j.id}\nالاسم: ${f.get('name')}\nالهاتف: ${f.get('phone')}\nالخدمة: ${f.get('service')}\nالموعد: ${window.__fmtDay()} - ${window.__fmtTime()}`;
+    const link = wa(msg);
+    out.innerHTML = `✅ تم استلام طلبك (رقم ${esc(j.id)}). سنتواصل معك لتأكيد الموعد. <a href="${link}" target="_blank" rel="noopener">إرسال على واتساب</a>`;
+    if (w && !w.closed) { w.location.href = link; } else { setTimeout(() => { location.href = link; }, 900); }
     e.target.reset(); $('btime').disabled = true; $('btime').innerHTML = '<option value="">اختر اليوم أولاً</option>';
-  } catch (x) { out.textContent = (x && x.error) || 'تعذر الإرسال، تواصل معنا على واتساب.'; }
+  } catch (x) { try { if (w) w.close(); } catch (_) {} out.textContent = (x && x.error) || 'تعذر الإرسال، تواصل معنا على واتساب.'; }
   btn.disabled = false;
 });
 document.querySelectorAll('#menu a').forEach(a => a.addEventListener('click', () => $('menu').classList.remove('open')));
